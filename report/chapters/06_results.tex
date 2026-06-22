@@ -1,0 +1,262 @@
+% !TEX root = ../main.tex
+\chapter{Results}
+
+\section{Experiment 1: Dominant Paths Across Encodings}
+
+All four XOR variants converge to $100\%$ training accuracy
+(Figure~\ref{fig:exp1-training}). The combined loss and accuracy curves
+show that convergence speed is similar across encodings, with no encoding
+failing to reach the correct logical function.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{exp1_training.png}
+  \caption{Training loss and accuracy for all four XOR encodings. All
+  variants converge to $100\%$ accuracy.}
+  \label{fig:exp1-training}
+\end{figure}
+
+After training, the skip branch is zeroed for each model and accuracy is
+re-evaluated. Table~\ref{tab:exp1-ablation} shows that all four variants
+retain $100\%$ accuracy without the skip branch. This confirms that the
+nonlinear MLP branch learned XOR independently in every case.
+
+\begin{table}[H]
+  \centering
+  \caption{Skip ablation results for Experiment~1. All variants reach
+  $100\%$ accuracy both with and without the skip branch.}
+  \label{tab:exp1-ablation}
+  \begin{tabular}{lcc}
+    \toprule
+    Encoding & Full accuracy & Ablated accuracy \\
+    \midrule
+    zero\_one  & $100\%$ & $100\%$ \\
+    plus\_half & $100\%$ & $100\%$ \\
+    minus\_half & $100\%$ & $100\%$ \\
+    centered   & $100\%$ & $100\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The dominant max-product paths differ across encodings
+(Table~\ref{tab:exp1-paths}). For the $\texttt{zero\_one}$ variant,
+a three-way tie occurs between the MLP output bias and both skip weights
+at a top positive value of $0.0125$. The $\texttt{plus\_half}$ variant
+selects both skip weights as the top path, while $\texttt{minus\_half}$
+selects an MLP output weight. The $\texttt{centered}$ variant selects
+a single skip weight.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \caption{Dominant max-product paths per encoding in Experiment~1.
+  Ties are expanded into one row per winning parameter element. The path is the
+  reconstructed dominant route from the parameter element up to the loss, annotated
+  with the tensor coordinates (parameter index, sample, hidden unit, output neuron)
+  selected at each hop by the max-product pointer structure.}
+  \label{tab:exp1-paths}
+  \begin{tabular}{p{0.13\textwidth}p{0.17\textwidth}p{0.07\textwidth}p{0.54\textwidth}}
+    \toprule
+    Encoding & Top parameter & Value & Reconstructed path \\
+    \midrule
+    $\texttt{zero\_one}$ & \texttt{mlp\_out.bias[0]} & $0.0125$ &
+    \texttt{AccumulateGrad(0,) -> AddmmBackward0(0,) -> AddBackward0(3, 0) -> SigmoidBackward0(3, 0) -> BinaryCrossEntropyBackward0(3, 0)} \\
+    & \texttt{skip.weight[0,0]} & $0.0125$ &
+    \texttt{AccumulateGrad(0, 0) -> TBackward0(0, 0) -> MmBackward0(0, 0) -> AddBackward0(3, 0) -> SigmoidBackward0(3, 0) -> BinaryCrossEntropyBackward0(3, 0)} \\
+    & \texttt{skip.weight[0,1]} & $0.0125$ &
+    \texttt{AccumulateGrad(0, 1) -> TBackward0(0, 1) -> MmBackward0(1, 0) -> AddBackward0(3, 0) -> SigmoidBackward0(3, 0) -> BinaryCrossEntropyBackward0(3, 0)} \\
+    \addlinespace
+    $\texttt{plus\_half}$ & \texttt{skip.weight[0,0]} & $0.0275$ &
+    \texttt{AccumulateGrad(0, 0) -> TBackward0(0, 0) -> MmBackward0(0, 0) -> AddBackward0(3, 0) -> SigmoidBackward0(3, 0) -> BinaryCrossEntropyBackward0(3, 0)} \\
+    & \texttt{skip.weight[0,1]} & $0.0275$ &
+    \texttt{AccumulateGrad(0, 1) -> TBackward0(0, 1) -> MmBackward0(1, 0) -> AddBackward0(3, 0) -> SigmoidBackward0(3, 0) -> BinaryCrossEntropyBackward0(3, 0)} \\
+    \addlinespace
+    $\texttt{minus\_half}$ & \texttt{mlp\_out.weight[0,0]} & $0.0141$ &
+    \texttt{AccumulateGrad(0, 0) -> TBackward0(0, 0) -> AddmmBackward0(0, 0) -> AddBackward0(2, 0) -> SigmoidBackward0(2, 0) -> BinaryCrossEntropyBackward0(2, 0)} \\
+    \addlinespace
+    $\texttt{centered}$ & \texttt{skip.weight[0,1]} & $0.0129$ &
+    \texttt{AccumulateGrad(0, 1) -> TBackward0(0, 1) -> MmBackward0(1, 0) -> AddBackward0(2, 0) -> SigmoidBackward0(2, 0) -> BinaryCrossEntropyBackward0(2, 0)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The three-way tie in the $\texttt{zero\_one}$ variant is consistent with
+the analytical prediction from Chapter~4. The winning sample is
+$x_i=(1,1)$, whose input coordinates are both one, so the skip-weight
+path products equal the output-bias path product. The $\texttt{plus\_half}$
+encoding shifts both inputs upward, making the skip path contributions
+larger because the input coordinates $x_{i,j}$ multiply the downstream
+gradient $g_i$. The $\texttt{minus\_half}$ and $\texttt{centered}$
+variants produce negative or smaller positive input coordinates, reducing
+the skip contributions and letting an MLP parameter win.
+
+\subsection{Comparison with Analytical XOR Decompositions}
+
+Before interpreting max-product paths, it is useful to ask how the trained model
+actually solves XOR. We compare the learned weights to two simple analytical decompositions.
+
+\paragraph{OR--AND Decomposition.}
+A common hand-constructed solution for $0/1$ inputs uses two hidden units to
+approximate OR and AND and then combines them as
+$\text{XOR}\approx\text{OR}-\text{AND}$. With step-like or sigmoid-like hidden
+units, this gives hidden-weight rows proportional to $[K,K]$ for both units,
+thresholds near $0.5$ and $1.5$, and output weights with opposite signs.
+
+\paragraph{Minterm / Off-Diagonal Decomposition.}
+Another Boolean decomposition is the minterm or off-diagonal form
+\[
+  \text{XOR} = \mathbf{1}_{(0,1)} + \mathbf{1}_{(1,0)}
+  = (\neg x_1 \wedge x_2) + (x_1 \wedge \neg x_2).
+\]
+In a small neural network with \texttt{tanh} hidden units, this can appear as two
+hidden units with approximately opposite input-weight directions: one responds
+to the case where the second coordinate dominates the first, and the other to
+the case where the first coordinate dominates the second. This corresponds to
+hidden-weight rows resembling $[-K,K]$ and $[K,-K]$, similar hidden biases, and
+same-sign output weights. This comparison is only qualitative, especially for
+shifted encodings and in the presence of the skip branch, but it helps identify
+the learned mechanism.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \caption{Learned weights for the four XOR encodings in Experiment~1 and the
+    closest qualitative analytical decomposition. The hidden branch consistently
+    follows an off-diagonal/minterm-like pattern rather than the OR-minus-AND
+  pattern.}
+  \label{tab:learned-xor-weights}
+  \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lllllll}
+      \toprule
+      Encoding & $W_h$ & $b_h$ & $W_o$ & $b_o$ & $W_s$ & Closest form \\
+      \midrule
+      $\texttt{zero\_one}$ &
+      $
+      \begin{bmatrix}-2.96 & 3.32 \\ 3.72 & -2.79
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}1.43 & 1.22
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}-3.67 & -3.67
+      \end{bmatrix}$ &
+      $2.41$ &
+      $
+      \begin{bmatrix}0.85 & 0.84
+      \end{bmatrix}$ &
+      off-diagonal/minterm \\
+
+      $\texttt{plus\_half}$ &
+      $
+      \begin{bmatrix}-2.47 & 2.99 \\ 3.37 & -2.72
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}0.89 & 0.92
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}-3.40 & -3.49
+      \end{bmatrix}$ &
+      $1.13$ &
+      $
+      \begin{bmatrix}1.07 & 0.82
+      \end{bmatrix}$ &
+      off-diagonal/minterm \\
+
+      $\texttt{minus\_half}$ &
+      $
+      \begin{bmatrix}-3.37 & 3.36 \\ 3.78 & -2.81
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}1.65 & 1.71
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}-3.76 & -3.42
+      \end{bmatrix}$ &
+      $3.07$ &
+      $
+      \begin{bmatrix}-0.13 & 0.72
+      \end{bmatrix}$ &
+      off-diagonal/minterm \\
+
+      $\texttt{centered}$ &
+      $
+      \begin{bmatrix}-2.10 & 2.18 \\ 2.11 & -1.97
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}1.98 & 1.93
+      \end{bmatrix}$ &
+      $
+      \begin{bmatrix}-3.75 & -3.31
+      \end{bmatrix}$ &
+      $3.05$ &
+      $
+      \begin{bmatrix}-0.21 & 0.29
+      \end{bmatrix}$ &
+      off-diagonal/minterm \\
+      \bottomrule
+    \end{tabular}%
+  }
+\end{table}
+
+Across all four encodings, the hidden-weight rows have the pattern
+$[-,+]$ and $[+,-]$ rather than two copies of $[+,+]$. The output weights also
+have the same sign rather than opposite signs. This is not the OR-minus-AND
+construction. It is closer to an off-diagonal or minterm-like solution in which
+the hidden units distinguish the two positive XOR cases from the diagonal cases.
+
+\section{Experiment 2: Training Dynamics}
+
+Figure~\ref{fig:exp2-toppos} shows the top-positive max-product values
+for every parameter element in the $\texttt{plus\_half}$ encoding over
+$150$ epochs of training. The values are grouped by parameter type:
+hidden-layer weights, output-layer weights, and skip weights. The remaining
+encodings are shown in Appendix~\ref{app:exp2-additional-dynamics}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{exp2_toppos.png}
+  \caption{Top-positive max-product values per parameter element over
+    training epochs for the $\texttt{plus\_half}$ encoding. Blue shades:
+    hidden-layer weights. Green shades: output-layer weights. Red shades:
+    skip weights. Accuracy is shown as a dashed black line on the right axis.}
+  \label{fig:exp2-toppos}
+\end{figure}
+
+The curves in Figure~\ref{fig:exp2-toppos} show how the max-product value of each
+parameter element changes during training. A change in the value does not imply that
+the underlying top path stays the same; the path may change from one epoch to the next.
+
+Early in training, the skip connection carries the largest top positive value. As
+the model begins to fit XOR and accuracy rises, the MLP parameters develop larger
+top positive values while the skip values drop. By the time accuracy reaches
+$100\%$, the MLP branch dominates and the loss continues to decrease as usual.
+
+One reason the skip connection can dominate early is that it contains fewer
+operations than the MLP branch (Section~\ref{sec:dependence-on-input}). Each
+additional local derivative factor can shrink the propagated product, so shorter
+paths have a structural advantage, even when the longer path is better at solving the
+task. Throughout training, no single parameter element dominates. The
+largest top positive value changes hands several times before the final
+configuration stabilizes around epoch $100$.
+
+At the end of training, the skip ablation preserves $100\%$ accuracy,
+confirming that the MLP branch independently learned XOR in this run as
+well.
+
+\section{Summary of Results}
+
+The main findings are:
+
+\begin{enumerate}
+  \item The dominant max-product path depends on the numerical encoding of
+    the input, even when the logical problem is identical.
+  \item Skip paths can win without being functionally necessary, because
+    the MLP branch alone solves XOR in every trained model.
+  \item Ties are structural and occur when multiple parameter elements
+    share the same downstream gradient and local derivative.
+  \item The learned XOR solution does not match the common OR-minus-AND
+    construction, showing that small networks can find qualitatively
+    different parameterizations.
+  \item Top-positive values evolve during training and stabilize once
+    the model converges.
+\end{enumerate}

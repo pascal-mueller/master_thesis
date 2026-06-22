@@ -1,0 +1,59 @@
+% !TEX root = ../main.tex
+\chapter{Discussion}
+
+\section{What Max-Product Paths Tell Us}
+
+The two experiments produce a consistent picture. The dominant max-product path is
+not a static property of the trained model. It depends on the numerical encoding
+of the input, the structure of the computation graph, and which parameter elements
+happen to share the same downstream gradient. This is not a failure of the method.
+It matches the analytical expectation from Chapter~4: the max-product quantity for
+each parameter element is a maximum over path products, and those path products
+contain terms that depend directly on the input coordinates and the layer
+activations.
+
+The key result is that a skip-path win should not be read as proof that the skip
+branch is the functionally necessary part of the model. Ablation shows that the MLP
+branch alone solves XOR in every trained variant. The skip branch can win because
+it is a shorter route through the graph with fewer multiplicative factors, or
+because the winning input sample has favorable coordinates. This is a structural
+effect, not a statement about model architecture importance.
+
+This aligns with the use case studied by
+\textcite{du-etal-2023-generalizing}. Their analysis of BERT on
+subject--verb agreement used max-product paths to inspect which components carry
+the strongest local gradient signal for a specific linguistic phenomenon. That is
+a local diagnostic question, not a claim about global model structure. Our XOR
+experiments confirm that the same local interpretation applies in a controlled,
+fully inspectable setting.
+
+\section{Structural Ties}
+
+The three-way tie between the MLP output bias and both skip weights in the
+$\texttt{zero\_one}$ variant is not a numerical accident. It follows directly
+from the formulas derived in Chapter~4. When the winning sample is $x_i=(1,1)$,
+the path contributions for the output bias and both skip weights are identical.
+This means that a deterministic tie-breaking rule can make the result look more
+selective than it actually is. Experiments and tools built on max-product
+propagation should therefore distinguish between a unique top path, a structural
+tie, and a near-tie caused by floating-point precision.
+
+\section{Limitations}
+
+The experiments reported here are intentionally small. The XOR dataset contains
+four samples, the network has fewer than twenty parameters, and the max-product
+analysis runs on the full batch loss rather than on per-sample losses. This means
+that the observed top-positive values aggregate gradient contributions over all
+four XOR samples, which can hide per-sample effects.
+
+The implementation supports only the PyTorch autograd operations that appear in
+the XOR backward graph. Extending the analysis to other architectures would require
+additional backward rules. The experiments also use a single fixed random seed.
+Although the goal was to compare encodings from the same initialization, a more
+thorough study would repeat the analysis over multiple seeds to check how the
+learned XOR parameterization and the corresponding max-product paths vary.
+
+Finally, only the max-product semiring was tested. The theoretical framework
+described in Chapter~2 supports other semirings such as entropy or top-$k$, which
+may reveal different aspects of the gradient graph. The small XOR setting is a
+good first test bed for such comparisons.

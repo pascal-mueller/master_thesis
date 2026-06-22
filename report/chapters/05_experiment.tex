@@ -1,0 +1,85 @@
+% !TEX root = ../main.tex
+\chapter{Experiments}
+
+\section{Overview}
+
+Two experiments are run on the XOR model described in Chapter~4. The first experiment
+trains and analyzes the model under four different numerical encodings of the XOR
+problem. The goal is to observe whether the dominant max-product path changes when the
+same logical problem is represented differently. The second experiment tracks the
+top-positive path values of a single model over the entire training procedure. The goal
+is to see how the max-product statistics evolve while the network learns XOR.
+
+Both experiments share the same model architecture, loss function, optimizer, training
+schedule, and fixed random seed. After training, each model is tested with a skip
+ablation: the skip branch weights are set to zero and accuracy is re-evaluated to confirm
+that the nonlinear MLP branch alone is sufficient for XOR in the trained model.
+
+\section{Shared Setup}
+
+The model architecture uses the XOR model defined in Section~\ref{fig:xor-forward-model}
+with a nonlinear $2\to2\to1$ MLP branch and a bias-free linear $2\to1$ skip branch.
+Training uses binary cross-entropy loss and Adam with learning rate $0.05$.
+All models are trained for $500$ epochs on all four XOR examples as one batch.
+To keep results comparable between variants, all models are trained from the same fixed
+random initialization.
+
+After training, the max-product generalized backpropagation procedure described in
+Chapter~4 is applied once to the final model. The output is a semiring object whose
+node states contain the per-element top-positive values and predecessor pointers.
+For every parameter element of the model, the dominant positive path is reconstructed by
+following these pointers from the parameter leaf back to the loss node.
+
+The skip ablation is performed by saving the skip weight matrix, setting it to zero,
+computing the loss and accuracy with the modified model, and restoring the original
+weights. This diagnostic checks whether the MLP branch learned XOR by itself or whether
+the model relies on the skip branch for $100\%$ accuracy.
+
+\section{Experiment 1: Dominant Paths Across Encodings}
+
+The first experiment compares max-product dominant paths for four numerical
+representations of XOR. The logical function
+\[
+  (0,0)\mapsto0,\;(0,1)\mapsto1,\;(1,0)\mapsto1,\;(1,1)\mapsto0
+\]
+is encoded as
+\begin{align*}
+  \texttt{zero\_one}&:\; x\in\{0,1\}^2, &
+  \texttt{plus\_half}&:\; x\in\{0.5,1.5\}^2, \\
+  \texttt{minus\_half}&:\; x\in\{-0.5,0.5\}^2, &
+  \texttt{centered}&:\; x\in\{-1,1\}^2.
+\end{align*}
+
+For each encoding, one model is trained from the fixed seed. After training, the
+max-product procedure runs once on the full batch and the dominant path is reconstructed
+for every parameter element. The implementation records training loss and accuracy curves
+per encoding and writes the full paths as CSV tables. The final output is a summary
+table listing, for each encoding, the training loss, accuracy, the top positive path
+value, the winning parameter, the reconstructed path through PyTorch autograd nodes,
+and the skip-ablated loss and accuracy. The question this experiment asks is whether
+the same logical problem, represented differently, selects the same dominant
+gradient-flow path or a different one.
+
+\section{Experiment 2: Training Dynamics of Top-Positive Paths}
+
+The second experiment uses the $\texttt{zero\_one}$ encoding. It trains the same XOR
+model for $500$ epochs, but after computing the loss at each epoch, it runs the
+max-product procedure on the current model and records the top-positive value for
+every parameter element. These per-element values are written to a CSV table and
+plotted as curves over training epochs, grouped by parameter type: hidden-layer weights,
+output-layer weights, and skip weights.
+
+After the full training loop completes, the final model is analyzed once more to
+reconstruct the dominant paths, and a single skip ablation is performed.
+This experiment asks whether the dominant max-product values are stable during
+learning, whether the winning path changes, and how the curves relate to the model's
+improving accuracy.
+
+\section{Limitations}
+
+The experiments are intentionally small. The XOR dataset has only four samples and the
+network has fewer than twenty parameters. The max-product analysis runs on the full
+batch loss, not on per-sample losses. The implementation supports only the PyTorch
+autograd operations that appear in the XOR backward graph. These limitations do not
+affect the validity of the controlled comparison, but they mean that no claims about
+larger models or other semirings can be made from these experiments alone.

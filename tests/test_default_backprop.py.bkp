@@ -1,0 +1,269 @@
+import torch
+import torch.nn as nn
+
+from semiflow import manual_backprop
+
+
+# =============================================================================
+# MODEL DEFINITIONS
+# =============================================================================
+
+class XORSimpleModel(nn.Module):
+    """XOR model with skip connection (tree/DAG structure)."""
+    def __init__(self):
+        super().__init__()
+        
+        # MLP path: 2 inputs -> 2 hidden -> 1 output
+        self.mlp_hidden = nn.Linear(2, 2)
+        self.mlp_out = nn.Linear(2, 1)
+        
+        # Skip path: 2 inputs -> 1 output (no activation, direct connection)
+        self.skip = nn.Linear(2, 1, bias=False)
+    
+    def forward(self, x):
+        # MLP path with tanh activation
+        h = torch.tanh(self.mlp_hidden(x))
+        mlp_out = self.mlp_out(h)
+        
+        # Skip path (linear, no activation)
+        skip_out = self.skip(x)
+        
+        # Combine: sigmoid(mlp_out + skip_out)
+        combined = mlp_out + skip_out
+        return torch.sigmoid(combined)
+
+
+class TwoInputCombined(nn.Module):
+    """Complex DAG with shared layer."""
+    def __init__(self, input_size, hidden_size, output_size=1):
+        super().__init__()
+
+        # MLP 1
+        self.mlp1 = nn.Sequential(
+            nn.Linear(input_size, hidden_size),
+            nn.ReLU(),
+            nn.Linear(hidden_size, hidden_size),
+            nn.ReLU()
+        )
+
+        # MLP 2
+        self.mlp2 = nn.Sequential(
+            nn.Linear(input_size, hidden_size),
+            nn.ReLU(),
+            nn.Linear(hidden_size, hidden_size),
+            nn.ReLU()
+        )
+
+        # shared head
+        self.shared = nn.Linear(hidden_size, hidden_size)
+
+        # final output layer -> 1 node
+        self.out = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        h1 = self.mlp1(x)
+        h2 = self.mlp2(x)
+
+        # same layer applied to both
+        z1 = self.shared(h1)
+        z2 = self.shared(h2)
+
+        # combine (add)
+        z = z1 + z2
+
+        # final output
+        y = self.out(z)
+
+        return y
+
+
+class SimpleRNN(nn.Module):
+    """Simple RNN architecture."""
+    def __init__(self, input_size, hidden_size):
+        super().__init__()
+        self.Wx = nn.Linear(input_size, hidden_size, bias=False)
+        self.Wh = nn.Linear(hidden_size, hidden_size, bias=True)
+
+    def forward(self, x, h0=None):
+        # x: (seq_len, input_size)
+        seq_len = x.shape[0]
+
+        if h0 is None:
+            h = torch.zeros(self.Wh.in_features)
+        else:
+            h = h0
+
+        for t in range(seq_len):
+            h = torch.tanh(self.Wx(x[t]) + self.Wh(h))
+
+        return h  # final hidden state
+
+
+# =============================================================================
+# TESTS
+# =============================================================================
+
+# Case 1: Computational graph is a basic tree
+def test_default_backprop_tree():
+    torch.manual_seed(0)
+    #
+    # TORCH
+    #
+    X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]], dtype=torch.float32)
+    y = torch.tensor([[0.], [1.], [1.], [0.]], dtype=torch.float32)
+
+    model_torch = XORSimpleModel()
+    model_torch.train()
+
+    criterion = nn.BCELoss()
+
+    output = model_torch(X)
+    loss = criterion(output, y)
+    loss.backward()
+    
+    #
+    # SEMIFLOW
+    #
+    torch.manual_seed(0)
+    X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]], dtype=torch.float32)
+    y = torch.tensor([[0.], [1.], [1.], [0.]], dtype=torch.float32)
+
+    model_sf = XORSimpleModel()
+    model_sf.train()
+
+    criterion = nn.BCELoss()
+
+    output = model_sf(X)
+    loss = criterion(output, y)
+    manual_backprop(loss)
+
+
+    def get_gradient_structure(model):
+        """Extract gradients in a structured format."""
+        grads = {
+            'mlp_hidden': model.mlp_hidden.weight.grad.clone(),
+            'mlp_hidden_bias': model.mlp_hidden.bias.grad.clone(),
+            'mlp_out': model.mlp_out.weight.grad.clone(),
+            'mlp_out_bias': model.mlp_out.bias.grad.clone(),
+            'skip': model.skip.weight.grad.clone(),
+        }
+        return grads
+
+    grads_torch = get_gradient_structure(model_torch)
+    grads_sf = get_gradient_structure(model_sf)
+
+    for key in grads_torch:
+        assert torch.allclose(grads_torch[key], grads_sf[key], atol=1e-7), f"Gradient mismatch for {key}"
+
+
+# Case 2: Computational graph is more complex.
+def test_default_backprop_complex():
+    torch.manual_seed(0)
+    #
+    # TORCH
+    #
+    X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]], dtype=torch.float32)
+    y = torch.tensor([[0.], [1.], [1.], [0.]], dtype=torch.float32)
+
+    model_torch = TwoInputCombined(input_size=2, hidden_size=4)
+    model_torch.train()
+
+    criterion = nn.BCELoss()
+
+    output = model_torch(X)
+    loss = criterion(output, y)
+    loss.backward()
+    
+    #
+    # SEMIFLOW
+    #
+    torch.manual_seed(0)
+    X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]], dtype=torch.float32)
+    y = torch.tensor([[0.], [1.], [1.], [0.]], dtype=torch.float32)
+
+    model_sf = TwoInputCombined(input_size=2, hidden_size=4)
+    model_sf.train()
+
+    criterion = nn.BCELoss()
+
+    output = model_sf(X)
+    loss = criterion(output, y)
+    manual_backprop(loss)
+
+    def get_gradient_structure(model):
+        """Extract gradients of the TwoInputCombined model in a structured format."""
+        grads = {
+            # MLP 1
+            'mlp1_fc1_weight': model.mlp1[0].weight.grad.clone(),
+            'mlp1_fc1_bias': model.mlp1[0].bias.grad.clone(),
+            'mlp1_fc2_weight': model.mlp1[2].weight.grad.clone(),
+            'mlp1_fc2_bias': model.mlp1[2].bias.grad.clone(),
+
+            # MLP 2
+            'mlp2_fc1_weight': model.mlp2[0].weight.grad.clone(),
+            'mlp2_fc1_bias': model.mlp2[0].bias.grad.clone(),
+            'mlp2_fc2_weight': model.mlp2[2].weight.grad.clone(),
+            'mlp2_fc2_bias': model.mlp2[2].bias.grad.clone(),
+
+            # shared layer
+            'shared_weight': model.shared.weight.grad.clone(),
+            'shared_bias': model.shared.bias.grad.clone(),
+
+            # final output layer
+            'out_weight': model.out.weight.grad.clone(),
+            'out_bias': model.out.bias.grad.clone(),
+        }
+        return grads
+
+    grads_torch = get_gradient_structure(model_torch)
+    grads_sf = get_gradient_structure(model_sf)
+
+    for key in grads_torch:
+        assert torch.allclose(grads_torch[key], grads_sf[key], atol=1e-7), f"Gradient mismatch for {key}"
+
+
+# Case 3: RNN architecture
+def test_default_backprop_rnn():
+    torch.manual_seed(0)
+    #
+    # TORCH
+    #
+    X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]], dtype=torch.float32)
+    
+    model_torch = SimpleRNN(input_size=2, hidden_size=4)
+    model_torch.train()
+
+    output = model_torch(X)
+    loss = output.mean()
+    loss.backward()
+    
+    #
+    # SEMIFLOW
+    #
+    torch.manual_seed(0)
+    X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]], dtype=torch.float32)
+
+    model_sf = SimpleRNN(input_size=2, hidden_size=4)
+    model_sf.train()
+
+    output = model_sf(X)
+    loss = output.mean()
+    manual_backprop(loss)
+
+    def get_gradient_structure(model):
+        """Extract gradients of the SimpleRNN model in a structured format."""
+        grads = {
+            'Wx_weight': model.Wx.weight.grad.clone(),
+            'Wh_weight': model.Wh.weight.grad.clone(),
+            'Wh_bias': model.Wh.bias.grad.clone(),
+        }
+        return grads
+
+    grads_torch = get_gradient_structure(model_torch)
+    grads_sf = get_gradient_structure(model_sf)
+
+    for key in grads_torch:
+        assert torch.allclose(grads_torch[key], grads_sf[key], atol=1e-7), f"Gradient mismatch for {key}"
+
+if __name__ == "__main__":
+    test_default_backprop_tree()

@@ -1,0 +1,80 @@
+% !TEX root = main.tex
+\documentclass[
+    12pt,
+    a4paper,
+]{book}
+
+\usepackage{StyleAndSettings}
+
+\begin{document}
+
+\frontmatter
+\pagenumbering{roman}
+
+\clearpage
+\pagestyle{empty}
+\input{./chapters/title.tex}
+\blankpage
+\input{./chapters/acknowledgements.tex}
+\blankpage
+
+\clearpage
+\pagestyle{frontmatter}
+\tableofcontents
+
+\listoftables
+\addcontentsline{toc}{chapter}{List of Tables}
+\phantomsection
+
+\listoffigures
+\addcontentsline{toc}{chapter}{List of Figures}
+\phantomsection
+
+\clearpage
+\pagestyle{backmatter}
+\input{./chapters/00_abstract.tex}
+
+\mainmatter
+\pagestyle{mainmatter}
+\pagenumbering{arabic}
+
+\input{./chapters/01_introduction.tex}
+\input{./chapters/02_background.tex}
+\input{./chapters/04_method.tex}
+\input{./chapters/05_experiment.tex}
+\input{./chapters/06_results.tex}
+\input{./chapters/07_discussion.tex}
+\input{./chapters/08_conclusion.tex}
+
+\appendix
+\input{./chapters/09_appendix.tex}
+
+\backmatter
+\pagestyle{backmatter}
+
+\begin{singlespace}
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliography}
+\printbibliography
+\end{singlespace}
+
+\clearpage
+\chapter*{AI Use Disclaimer}
+\addcontentsline{toc}{chapter}{AI Use Disclaimer}
+
+This thesis was written with occasional assistance from large language models
+(AI tools). No critical code in the \emph{Semiflow} backpropagation engine was
+written by AI. AI assistance was used for:
+\begin{itemize}
+  \item helping with formulations and rephrasing in the report text,
+  \item writing and iterating on plotting and experiment-script code,
+  \item implementing the local fork of \texttt{pytorchviz} used for visualizing
+    autograd graphs.
+\end{itemize}
+All AI-generated suggestions were reviewed, tested, and modified by the author
+before inclusion.
+
+\includepdf[pages=-]{plagiat-eigenstaendigkeitserklaerung.pdf}
+
+\end{document}

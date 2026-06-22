@@ -1,0 +1,83 @@
+% !TEX root = ../main.tex
+\chapter{Experiment 1: Per-Encoding Training Curves}
+
+This appendix shows the individual training loss and accuracy curves for each XOR
+encoding used in Experiment~1. All four variants converge to $100\%$ accuracy.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp1_zero_one_training.png}
+  \caption{Training for the $\texttt{zero\_one}$ encoding ($x \in \{0,1\}^2$).}
+  \label{fig:appendix-zero-one}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp1_plus_half_training.png}
+  \caption{Training for the $\texttt{plus\_half}$ encoding ($x \in \{0.5, 1.5\}^2$).}
+  \label{fig:appendix-plus-half}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp1_minus_half_training.png}
+  \caption{Training for the $\texttt{minus\_half}$ encoding ($x \in \{-0.5, 0.5\}^2$).}
+  \label{fig:appendix-minus-half}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp1_centered_training.png}
+  \caption{Training for the $\texttt{centered}$ encoding ($x \in \{-1, 1\}^2$).}
+  \label{fig:appendix-centered}
+\end{figure}
+
+\chapter{Experiment 1: Full Path Data}
+
+The complete per-element path lists for each encoding are available in the
+accompanying CSV files written by the experiment scripts. For reference, the
+top-positive max-product values and the corresponding winning parameter elements
+are summarized in Table~\ref{tab:exp1-paths} in the Results chapter.
+
+\chapter{Experiment 2: Additional Training Dynamics}
+\label{app:exp2-additional-dynamics}
+
+The Results chapter discusses the $\texttt{plus\_half}$ training-dynamics plot.
+The remaining encodings from Experiment~2 are included here for completeness.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp2_zero_one_toppos.png}
+  \caption{Top-positive max-product values during training for the
+    $\texttt{zero\_one}$ encoding.}
+  \label{fig:appendix-exp2-zero-one-toppos}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp2_minus_half_toppos.png}
+  \caption{Top-positive max-product values during training for the
+    $\texttt{minus\_half}$ encoding.}
+  \label{fig:appendix-exp2-minus-half-toppos}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{exp2_centered_toppos.png}
+  \caption{Top-positive max-product values during training for the
+    $\texttt{centered}$ encoding.}
+  \label{fig:appendix-exp2-centered-toppos}
+\end{figure}
+
+\chapter{PyTorchViz Fork}
+\label{app:pytorchviz-fork}
+
+For visualizing PyTorch autograd graphs, this thesis uses a local fork of
+\texttt{pytorchviz} \parencite{pytorchviz-github-placeholder}. The fork keeps the
+standard \texttt{make\_dot} interface, including \texttt{show\_attrs},
+\texttt{show\_saved}, and \texttt{max\_attr\_chars}, but adds an optional
+\texttt{grads} argument. This argument allows externally computed gradient
+information to be attached to graph nodes. When local-gradient information is
+available, the fork can also label edges with the corresponding local derivative
+and color positive and negative edges differently. These changes were used only
+for visualization and do not affect the PyTorch computation graph itself.

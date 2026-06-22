@@ -1,0 +1,48 @@
+% !TEX root = ../main.tex
+\chapter{Conclusion}
+
+\section{Summary}
+
+This thesis set out to study whether max-product semiring backpropagation can
+identify meaningful dominant gradient-flow paths and how those paths should be
+interpreted. The approach was deliberately narrow: the max-product semiring was
+applied to a small XOR network with a nonlinear MLP branch and a linear skip
+branch, trained in PyTorch, and analyzed via a custom generalized backpropagation
+procedure.
+
+Two experiments were run. The first compared dominant max-product paths across
+four numerical encodings of the XOR problem. The second tracked the top-positive
+values of every parameter element over the training procedure. In both
+experiments, skip ablation confirmed that the MLP branch alone solves XOR in
+every trained model.
+
+\section{Main Takeaway}
+
+Max-product semiring backpropagation is a useful tool for inspecting local
+gradient flow, but the resulting paths should not be interpreted as global
+explanations of which model components are functionally important. The method is
+best understood as a local gradient-flow diagnostic, similar to the use case
+demonstrated by \textcite{du-etal-2023-generalizing} on BERT. In a controlled XOR
+setting, this interpretation holds and the limitations are clearly visible.
+
+\section{Future Work}
+
+The small XOR setting was chosen to keep the analysis inspectable. Several
+extensions would be natural next steps. Running the max-product analysis on
+per-sample losses, rather than on the batch mean, would remove the aggregation
+over samples and produce one dominant path per input. Repeating the experiments
+over multiple random seeds would show how much the learned parameterization and
+the corresponding paths vary across runs.
+
+Beyond XOR, the same methodology can be applied to larger models where the number
+of competing paths grows quickly: multi-layer perceptrons with more hidden units,
+residual networks with multiple skip branches, or small transformer blocks. The
+implementation would need additional backward rules for the new operations, but
+the traversal logic and the max-product accumulation remain unchanged.
+
+Other semirings could be tested on the same XOR model. The entropy semiring would
+measure how concentrated or dispersed the gradient flow is across competing
+paths. The top-$k$ semiring would report not just the single strongest path but
+the $k$ strongest, making it possible to see whether there are several strong
+routes or one clear winner. These comparisons would help understand whether
+max-product is the right semiring for a given inspection task.

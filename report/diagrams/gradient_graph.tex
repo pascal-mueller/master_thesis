@@ -1,0 +1,29 @@
+\documentclass[tikz,border=6pt]{standalone}
+
+\usetikzlibrary{arrows.meta}
+
+\begin{document}
+\begin{tikzpicture}[
+    input/.style={circle, draw, minimum size=1.1cm, fill=blue!15, font=\small},
+    mid/.style={circle, draw, minimum size=1.1cm, fill=white, font=\small},
+    fin/.style={circle, draw, minimum size=1.1cm, fill=green!15, font=\small},
+    edge/.style={-{Latex[length=2.5mm]}, thick},
+    grad/.style={midway, fill=white, inner sep=1pt, font=\scriptsize},
+]
+    \node[input] (x0) at (0, 1.5) {$v_0$};
+    \node[mid]   (x2) at (3, 1.5) {$v_2$};
+    \node[input] (x1) at (0,-1.5) {$v_1$};
+    \node[mid]   (x3) at (3,-1.5) {$v_3$};
+
+    \node[mid] (x4) at (5.5, 0) {$v_4$};
+    \node[fin] (x5) at (8, 0) {$v_5$};
+
+    \draw[edge] (x0) -- node[grad, above] {$1$} (x2);
+    \draw[edge] (x1) -- node[grad, above, sloped] {$1$} (x2);
+    \draw[edge] (x1) -- node[grad, below] {$\cos(v_1)$} (x3);
+    \draw[edge] (x2) -- node[grad, above, sloped] {$1/v_3$} (x4);
+    \draw[edge] (x3) -- node[grad, below, sloped] {$-v_2/v_3^2$} (x4);
+    \draw[edge] (x4) -- node[grad, above] {$1$} (x5);
+    \draw[edge] (x0) to[bend left=40] node[grad, above, sloped] {$-1$} (x5);
+\end{tikzpicture}
+\end{document}

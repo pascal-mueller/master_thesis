@@ -1,0 +1,433 @@
+% !TEX root = ../main.tex
+\chapter{Background}
+
+\newcommand{\algrule}{\par\noindent\rule{\linewidth}{0.4pt}\par}
+\newcommand{\algfn}[1]{\textbf{#1}}
+\newcommand{\algnote}[1]{\textcolor{gray}{\scriptsize\(\triangleright\) #1}}
+\newcommand{\algsmallnote}[1]{\textcolor{gray}{\scriptsize\(\triangleright\) #1}}
+\newcommand{\algone}{\hspace{0.8em}}
+\newcommand{\algtwo}{\hspace{1.6em}}
+\newcommand{\algthree}{\hspace{2.4em}}
+\newcommand{\algfour}{\hspace{3.2em}}
+
+This chapter introduces the technical concepts used throughout the rest of the thesis. We begin with ordinary
+backpropagation, because it provides the computational foundation for differentiating composed functions. The
+section first explains how such functions are represented as computational graphs, then shows how local
+derivatives on this graph are combined efficiently to obtain global derivatives.
+
+This section is heavily inspired by \textcite{du-etal-2023-generalizing}.
+Algorithms~\ref{alg:forward-propagation} and~\ref{alg:semiring-backpropagation} are taken directly from their
+paper.
+
+\section{Computational Graphs and Backpropagation}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \footnotesize
+    \setstretch{0.85}
+    \algrule
+    \refstepcounter{algorithm}\label{alg:forward-propagation}
+    \noindent\textbf{Algorithm~\thealgorithm\ Forward-propagation}
+    \algrule
+    \begin{algorithmic}[1]
+      \State \textbf{def } \algfn{Forwardpropagation}\((G,D,\tau)\):
+      \State \algnote{\(G\) is a computation graph with topologically-sorted nodes \(V=[v_1,\ldots,v_N]\).}
+      \State \algnote{\(D\) is an ordered dictionary mapping from nodes to their values, with \(D[v_i]\)
+      initialized to the input value associated with \(v_i\), \(\forall i \in [1,\ldots,m]\).}
+      \State \algnote{\(\tau : (V,V) \to \mathbb{N}\) is a function that maps a parent node to the index of
+        the argument list of a function corresponding to a node. That is, given a node \(v\) and parent node
+      \(u\), \(\tau\) maps to an index in \(\{1,\ldots,|\pi(v)|\}\) for all \(v \in V, u \in \pi(v)\).}
+      \State \textbf{for \(\boldsymbol{k=m+1,\ldots,N}\) :}
+      \Statex \hspace{2.1em}\algsmallnote{Retrieve the value for each input \(u\) and store in the
+      ordered argument tuple \(\mathbf{a}_k\)}
+      \State \textbf{\algone
+        \((\mathbf{a}_k)_{\tau(v_k,u)}
+      \leftarrow (D[u])_{u\in \pi(v_k)}\)}
+      \State \textbf{\algone
+      \(D[v_k] \leftarrow f_k(\mathbf{a}_k)\)}
+      \State \textbf{return \(D\)}
+    \end{algorithmic}
+    \algrule
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \footnotesize
+    \setstretch{0.85}
+    \algrule
+    \refstepcounter{algorithm}\label{alg:semiring-backpropagation}
+    \noindent\textbf{Algorithm~\thealgorithm\ Semiring backpropagation}
+
+    \noindent This algorithm is executed after the forward pass of a computation graph.
+    \algrule
+    \begin{algorithmic}[1]
+      \State \textbf{def } \algfn{Backpropagation}\((G,D)\):
+      \State \algnote{\(G\) is a computation graph with topologically-sorted nodes \(V=[v_1,\ldots,v_N]\).}
+      \State \algnote{\(D\) is an ordered dictionary mapping from node \(v_i\) to its value, \(\forall i \in
+      [1,\ldots,m]\), computed by the forward pass.}
+      \State \textbf{for \(\boldsymbol{v \in V}\) :}
+      \Statex \hspace{2.1em}\algsmallnote{\(B\) is a dictionary mapping from \(v_i\) to
+        \(\dfrac{\partial(\oplus,\otimes)^{v_N}}
+      {\partial(\oplus,\otimes)^{v_i}}\)}
+      \State \textbf{\algone
+      \(B[v] \leftarrow \bar{0}\)}
+      \State \textbf{\(B[v_N] \leftarrow \bar{1}\)}
+      \State \textbf{for \(\boldsymbol{i=N,\ldots,1}\) :}
+      \State \textbf{\algone
+      for \(u \in \pi(v_i)\) :}
+      \State \textbf{\algtwo
+        \(B[u] \leftarrow B[u] \oplus
+          \left(
+            \left.\dfrac{dv_i}{du}\right|_{D[u]}
+            \otimes B[v_i]
+      \right)\)}
+      \State \textbf{return \(B\)}
+    \end{algorithmic}
+    \algrule
+
+    \noindent For standard backpropagation, let \(\oplus\) be the addition \((+)\) operator and \(\otimes\)
+    be the times \((\times)\) operator.
+    \algrule
+  \end{minipage}
+\end{figure}
+
+Many functions used in machine learning can be expressed as compositions of simpler differentiable functions.
+Rather than treating such a function as one monolithic expression, it is useful to decompose it into elementary
+operations. This decomposition exposes the intermediate values produced during evaluation and makes it
+possible to compute derivatives by combining local derivative rules. Computational graphs provide a standard
+representation for this view of computation \citep{3086952}.
+
+A computational graph is a directed graph whose nodes represent input values, intermediate values, and outputs,
+while directed edges represent direct dependencies between these values. In this thesis, the relevant
+computational graphs are directed acyclic graphs (DAGs), so their nodes can be evaluated in a topological
+order. Input nodes receive externally supplied values, such as $x$ and $y$ in
+Figure~\ref{fig:computational-graph-example}. Intermediate nodes are computed from earlier nodes, and the
+output node stores the final value of the function. Each elementary operation in the graph must have a known
+local derivative rule, so that derivatives of the full composed function can be assembled from derivatives of
+its parts.
+
+The forward pass evaluates the function represented by the graph. Given values for the input nodes, nodes are
+processed in topological order: an intermediate node can be evaluated once all nodes on which it depends have
+already been evaluated. The value at the output node is then the value of the full function for the given input.
+Algorithm~\ref{alg:forward-propagation} gives the corresponding forward-propagation procedure, while
+Figure~\ref{fig:computational-graph-example} shows this relationship between an elementary equation
+representation and the corresponding computational graph.
+
+\begin{figure}
+  \centering
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \vspace{0pt}
+    \footnotesize
+    \[
+      \begin{aligned}
+        v_0 &= x, & v_1 &= y, \\
+        v_2 &= v_0+v_1, & v_3 &= \sin(v_1), \\
+        v_4 &= v_2/v_3, & v_5 &= v_4-v_0.
+      \end{aligned}
+    \]
+    \caption{Equations.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \vspace{0pt}
+    \includegraphics[width=\textwidth]{./diagrams/computation_graph.pdf}
+    \caption{Computation graph.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \vspace{0pt}
+    \includegraphics[width=\textwidth]{./diagrams/gradient_graph.pdf}
+    \caption{Gradient graph.}
+  \end{subfigure}
+  \caption{The scalar function $f(x,y) = v_5 = \frac{x+y}{\sin(y)} - x$ decomposed into elementary equations
+    and represented as a computation graph. The associated local gradient graph is shown for the same
+    computation. The computation graph records the forward dependencies between
+    intermediate variables, while the gradient graph annotates each dependency with the local derivative used
+  by backpropagation.}
+  \label{fig:computational-graph-example}
+\end{figure}
+
+The same dependency structure also supports derivative computation. By annotating each edge with the local
+derivative of the target node with respect to the source node, the computational graph becomes a gradient
+graph. For example, if an edge connects $v_i$ to $v_j$, its label is the local derivative
+$\partial v_j / \partial v_i$. These local derivatives can be combined to compute global derivatives such as
+$\partial v_5 / \partial v_0$ and $\partial v_5 / \partial v_1$, corresponding here to $\partial f / \partial x$
+and $\partial f / \partial y$.
+
+A path-based view makes this explicit. Let $v_N$ denote the output node, and let $\mathcal{P}(i,N)$ be the set
+of Bauer paths, namely all directed paths from node $v_i$ to node $v_N$ \citep{5cb4ccdc-ef4f-33ef-a8fe-500cc952bfda}.
+The derivative of the output with respect to $v_i$ can be written as a sum over all such paths:
+\begin{equation}
+  \label{eq:bauer-path-formulation}
+  \frac{\partial v_N}{\partial v_i}
+  =
+  \sum_{p \in \mathcal{P}(i,N)}
+  \prod_{(j,k) \in p}
+  \frac{\partial v_k}{\partial v_j}.
+\end{equation}
+Each path contributes the product of the local derivatives along that path, and the full derivative is obtained
+by summing these path products. We refer to Equation~\ref{eq:bauer-path-formulation} as the Bauer path
+formulation in the following.
+
+Although this formula is conceptually simple, computing it by explicitly enumerating all paths is generally
+infeasible. The number of directed paths in a computational graph can grow exponentially with graph depth and
+branching. A direct path enumeration method would therefore repeat the same downstream computations many
+times.
+
+Backpropagation avoids this exponential computation by using dynamic programming. Instead of enumerating every
+path separately, it processes the graph in reverse topological order and reuses already-computed downstream
+derivatives. If $\bar{v}_i = \partial v_N / \partial v_i$ denotes the derivative of the output with respect to
+node $v_i$, then the reverse recurrence is
+\[
+  \bar{v}_i
+  =
+  \sum_{(i,j) \in E}
+  \bar{v}_j
+  \frac{\partial v_j}{\partial v_i},
+  \qquad
+  \bar{v}_N = 1,
+\]
+where $E$ is the set of directed edges in the computational graph. This recurrence is the chain rule applied
+locally at each node. Its efficiency comes from the distributivity of multiplication over addition: shared
+downstream path contributions are factored and reused rather than recomputed for every path. As a result,
+backpropagation computes the same
+derivatives as the Bauer path formulation in Equation~\ref{eq:bauer-path-formulation}, but in time linear in
+the size of the graph once the local derivative rules are available \citep{10.1007/BF01931367}. Thus,
+backpropagation can be understood as an efficient reverse traversal of a computational graph that combines
+local derivatives into global derivatives.
+
+\section{Algebraic Path Problems}
+
+The Bauer path formulation in Equation~\ref{eq:bauer-path-formulation} has the same structure as a more
+general class of graph problems known as algebraic path problems. In an algebraic path problem, each edge of a
+directed graph carries a weight. The value of one path is computed by combining the weights along that path,
+and the value between two nodes is computed by combining the values of all paths between them. Mohri
+\citep{10.5555/639508.639512} studies this problem in a general semiring framework, where different choices
+of the two operations give different graph algorithms.
+
+The classical shortest-path problem is the standard example. If edge weights are path lengths, then the length
+of a path is obtained by adding the edge weights along the path, and the shortest distance between two nodes is
+obtained by taking the minimum over all paths. In this case, the path operation is addition and the path-combining
+operation is minimum. Thus, the familiar shortest-path problem is recovered by using the min-plus operations.
+
+Ordinary backpropagation fits the same pattern on the gradient graph. Here, the weight of an edge
+$(v_i,v_j)$ is the local derivative $\partial v_j / \partial v_i$. The contribution of one Bauer path is the
+product of the local derivatives along that path, and the full derivative is the sum over all Bauer paths. This
+corresponds to using multiplication to combine edges along a path and addition to combine different paths. The
+algebraic path problem viewpoint applies because Bauer's formula expresses derivatives as a sum over path
+products on the weighted gradient graph.
+This observation is what makes the semiring generalization possible: by replacing ordinary addition and
+multiplication with the operations of another semiring, the same dynamic program computes a different path
+statistic, as formalized later in Algorithm~\ref{alg:semiring-backpropagation}.
+
+\section{Semirings}
+
+A semiring is an algebraic structure
+\[
+  (K, \oplus, \otimes, \bar{0}, \bar{1}),
+\]
+where $K$ is a set, $\oplus$ and $\otimes$ are binary operations on $K$, and $\bar{0}$ and $\bar{1}$ are
+distinguished identity elements. The operation $\oplus$ is often called addition and $\otimes$ multiplication,
+although they need not be ordinary numerical addition and multiplication.
+
+The tuple is a semiring if the following properties hold. First, $(K, \oplus, \bar{0})$ is a commutative
+monoid: $\oplus$ is associative and commutative, and $\bar{0}$ is its identity element. Second,
+$(K, \otimes, \bar{1})$ is a monoid: $\otimes$ is associative, and $\bar{1}$ is its identity element. Third,
+$\otimes$ distributes over $\oplus$ from both sides,
+\[
+  a \otimes (b \oplus c) = (a \otimes b) \oplus (a \otimes c),
+  \qquad
+  (a \oplus b) \otimes c = (a \otimes c) \oplus (b \otimes c).
+\]
+Finally, $\bar{0}$ annihilates multiplication,
+\[
+  a \otimes \bar{0} = \bar{0} \otimes a = \bar{0}.
+\]
+In algebraic path problems, $\otimes$ is used to combine weights along a single path, while $\oplus$ is used
+to combine the values of different paths.
+
+\subsection{Max-Product Semiring}
+
+The max-product semiring is obtained by choosing maximum as the path-combining operation and multiplication as
+the operation along a path. In its basic non-negative form, it is
+\[
+  (\mathbb{R}_{\ge 0}, \max, \times, 0, 1).
+\]
+Here, $\oplus = \max$ selects the larger of two path values, while $\otimes = \times$ multiplies edge weights
+along a path. The additive identity is $0$, since taking the maximum with $0$ leaves non-negative path values
+unchanged, and the multiplicative identity is $1$.
+
+Applied to a weighted directed graph, the max-product semiring computes
+\[
+  D_{\max}(i,N)
+  =
+  \max_{p \in \mathcal{P}(i,N)}
+  \prod_{(j,k) \in p} w_{jk},
+\]
+where $w_{jk}$ is the weight on edge $(v_j,v_k)$. Compared with ordinary backpropagation, the multiplication
+along a Bauer path is unchanged, but the summation over paths is replaced by a maximum. The result is therefore
+not the total derivative. Instead, it identifies the single path with the largest product under the chosen edge
+weights. In this thesis, this quantity is used as a simple model of a dominant gradient-flow path.
+
+\section{Generalized Backpropagation}
+
+The previous sections showed that ordinary backpropagation can be viewed as an algebraic path problem on the
+gradient graph. In this view, the usual derivative is obtained by multiplying local derivatives along each Bauer
+path and summing the resulting path values. Since algebraic path problems are defined by a choice of semiring,
+this also suggests a broader algorithmic view: changing the semiring changes which path statistic is computed,
+while preserving the same graph structure and dynamic-programming traversal.
+
+Following \citet{du-etal-2023-generalizing}, generalized backpropagation replaces ordinary addition and
+multiplication in the Bauer path formulation by the operations of a semiring
+$(K, \oplus, \otimes, \bar{0}, \bar{1})$. For a node $v_i$ and output node $v_N$, the generalized derivative is
+defined as
+\[
+  \frac{\partial^{(\oplus,\otimes)} v_N}{\partial^{(\oplus,\otimes)} v_i}
+  =
+  \bigoplus_{p \in \mathcal{P}(i,N)}
+  \bigotimes_{(j,k) \in p}
+  \frac{\partial v_k}{\partial v_j}.
+\]
+The ordinary derivative is recovered by choosing the sum-product semiring
+$(\mathbb{R}, +, \times, 0, 1)$. Other semirings compute different statistics of the same gradient graph. For
+example, the max-product semiring replaces the sum over paths with a maximum and therefore computes the value
+of the highest-weighted Bauer path.
+
+The corresponding dynamic program, shown in Algorithm~\ref{alg:semiring-backpropagation}, has the same reverse
+structure as ordinary backpropagation. If $B[v_i]$ denotes the generalized derivative of the output with respect
+to $v_i$, then
+\[
+  B[v_N] = \bar{1},
+  \qquad
+  B[v_i]
+  =
+  \bigoplus_{(i,j) \in E}
+  \left(
+    \frac{\partial v_j}{\partial v_i}
+    \otimes B[v_j]
+  \right),
+\]
+with nodes processed in reverse topological order. Thus, generalized backpropagation keeps the efficient
+dynamic-programming structure of backpropagation, but changes the algebra used to combine local gradient
+information.
+
+\section{TorchViz Representation of PyTorch Autograd Graphs}
+The abstract computational graph in Figure~\ref{fig:computational-graph-example} is useful for explaining the
+mathematics of backpropagation, but the implementation used in this thesis works with PyTorch's actual autograd
+graph. To make this representation visible, we use a local fork of \texttt{pytorchviz}, described in
+Appendix~\ref{app:pytorchviz-fork}. Figure~\ref{fig:torchviz-autograd-graph} shows the graph produced for the
+same scalar example,
+\[
+  f(x,y) = \frac{x+y}{\sin(y)} - x.
+\]
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{./diagrams/autograd/autograd_attrs_saved_leaf_grads.pdf}
+  \caption{TorchViz visualization of PyTorch's autograd graph for
+    $f(x,y)=\frac{x+y}{\sin(y)}-x$. The graph shows backward-function nodes, leaf tensors, saved tensors, and
+    the scalar output tensor. It was generated with \texttt{show\_attrs=True}, \texttt{show\_saved=True}, and
+  leaf-gradient annotations passed through the fork's \texttt{grads} argument.}
+  \label{fig:torchviz-autograd-graph}
+\end{figure}
+
+The colors in this visualization correspond to different kinds of objects in the autograd graph. Grey boxes are
+PyTorch backward-function objects, such as \texttt{SubBackward0}, \texttt{DivBackward0}, \texttt{AddBackward0},
+and \texttt{SinBackward0}. These are the nodes that implement the local derivative rules used during the
+backward pass. The hexadecimal suffix after the \texttt{@} symbol is added by our local fork and records the
+Python object identity, i.e. \texttt{id()}, of the corresponding backward node. These identifiers change between
+runs, but they are useful during development because they make it easier to match visualization nodes to objects
+encountered during manual graph traversal and path reconstruction. The green box is the output tensor whose
+graph is being visualized. Blue boxes are leaf tensors that require gradients and therefore receive accumulated
+gradients in their \texttt{.grad} fields. Orange boxes are saved tensors: values from the forward pass that
+PyTorch stores because a later backward function needs them to compute a local derivative.
+
+The visualization is still an operation-level graph. A grey box such as \texttt{AddBackward0},
+\texttt{MmBackward0}, or \texttt{AddmmBackward0} is shown as a single node, even though its local derivative may
+connect many tensor entries internally. For example, a matrix multiplication backward node hides the dense
+coordinate-level dependencies between input and output tensor elements. TorchViz therefore shows which backward
+functions are connected, but not the full internal tensor-coordinate structure of each backward function.
+
+The \texttt{AccumulateGrad} nodes connect the backward graph to leaf tensors such as model parameters or inputs
+with \texttt{requires\_grad=True}. They do not represent an ordinary forward operation. Instead, they are terminal
+autograd nodes responsible for accumulating the gradient contribution into the corresponding leaf tensor. In the
+example, gradients eventually reach the \texttt{AccumulateGrad} nodes for the leaf variables $x$ and $y$.
+
+The empty tuple \texttt{()} shown below tensor names denotes the tensor shape. In this example, $x$, $y$, and the
+output are scalar zero-dimensional tensors, whose shape is the empty tuple. For a vector or matrix, the same
+position in the label would show a non-empty shape such as \texttt{(2,)} or \texttt{(2, 3)}.
+
+One visual detail is that $y$ may appear as an orange saved tensor rather than as a blue leaf tensor in variants
+that display saved tensors. This happens because $y$ is used as the input to \texttt{sin}. The backward rule for
+\texttt{sin} needs the original input value in order to compute $\cos(y)$, so PyTorch saves $y$ during the
+forward pass. In the visualization, the same underlying tensor can therefore play two roles: it is a leaf tensor
+requiring a gradient, and it is also a saved tensor needed by \texttt{SinBackward0}. The orange color reflects
+this saved-tensor role and is a visualization choice, not a change in the mathematical graph.
+
+\section{PyTorch's Autograd Traversal}
+
+PyTorch constructs its autograd graph dynamically during the forward pass. Whenever an operation is applied to a
+tensor that requires gradients, PyTorch records a backward-function object for the resulting tensor. The output
+tensor then stores a reference to this object in its \texttt{grad\_fn} field. If the operation does not
+require gradients, \texttt{grad\_fn} is \texttt{None} and the tensor is treated as constant during the
+backward pass. Leaf tensors such as inputs and parameters have \texttt{grad\_fn} = \texttt{None} by
+default and are reached through \texttt{AccumulateGrad} nodes when the graph is traversed backwards.
+
+Calling \texttt{backward()} on a scalar output starts from the output tensor's \texttt{grad\_fn} with upstream
+gradient $1$. Each backward-function node receives an upstream gradient, uses its local derivative rule and any
+saved forward values to compute gradients for its inputs, and sends those gradients to the nodes listed in its
+\texttt{next\_functions}. If multiple downstream paths contribute to the same earlier tensor, PyTorch accumulates
+the contributions. When the traversal reaches an \texttt{AccumulateGrad} node, the accumulated value is written
+to the corresponding leaf tensor's \texttt{.grad} field.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}{0.98\textwidth}
+    \footnotesize
+    \setstretch{0.95}
+    \algrule
+    \refstepcounter{algorithm}\label{alg:pytorch-autograd-traversal}
+    \noindent\textbf{Algorithm~\thealgorithm\ PyTorch-style autograd traversal}
+    \algrule
+    \begin{algorithmic}[1]
+      \State \textbf{def } \algfn{TorchBackward}\((loss)\):
+      \State \algone\(root \leftarrow loss.\text{\texttt{grad\_fn}}\)
+      \State \algone\(V \leftarrow \algfn{TopologicalOrder}(root)\)
+      \State \algone\(grad\_slots \leftarrow\) dictionary mapping each node to a list of output-gradient slots
+      \State \algone\(grad\_slots[root][0] \leftarrow 1\)
+      \State \algone\textbf{for } \(node \in \algfn{reversed}(V)\) :
+      \State \algtwo\(grad\_outputs \leftarrow grad\_slots[node]\)
+      \State \algtwo\textbf{if } \(node\) is \texttt{AccumulateGrad} :
+      \State \algthree\(node.variable.grad \leftarrow node.variable.grad + grad\_outputs[0]\)
+      \State \algthree\textbf{continue}
+      \State \algtwo\(grad\_inputs \leftarrow
+      node.\text{\texttt{backward}}(grad\_outputs, node.\text{\texttt{saved\_tensors}})\)
+      \State \algtwo\textbf{for } \(i = 0, \ldots, |node.\text{\texttt{next\_functions}}|-1\) :
+      \State \algthree\((next\_fn, output\_idx) \leftarrow node.\text{\texttt{next\_functions}}[i]\)
+      \State \algthree\(grad\_input \leftarrow grad\_inputs[i]\)
+      \State \algthree\textbf{if } \(next\_fn = \varnothing\) or \(grad\_input = \varnothing\) :
+      \State \algfour\textbf{continue}
+      \State \algthree ensure that \(grad\_slots[next\_fn]\) has a slot at \(output\_idx\)
+      \State \algthree\(grad\_slots[next\_fn][output\_idx] \leftarrow grad\_slots[next\_fn][output\_idx] + grad\_input\)
+      \State \algone\textbf{return } gradients stored in leaf tensors
+    \end{algorithmic}
+    \algrule
+  \end{minipage}
+\end{figure}
+
+Algorithm~\ref{alg:pytorch-autograd-traversal} is a simplified view of the traversal rather than an exact copy
+of PyTorch's engine. It illustrates how PyTorch's recorded \texttt{grad\_fn} and \texttt{next\_functions} fields
+can be used to manually traverse the autograd graph and effectively implement a custom backward pass. The
+dictionary \(grad\_slots\) is needed because a backward node may receive several gradient contributions, and for
+operations with multiple outputs these contributions must be assigned to the correct output slot.
+
+The important implementation detail is that entries of \texttt{next\_functions} are not
+just pointers to predecessor nodes, but pairs
+\[
+  (\texttt{next\_fn}, \texttt{output\_idx}),
+\]
+where \texttt{output\_idx} records which output slot of the predecessor produced this
+edge.

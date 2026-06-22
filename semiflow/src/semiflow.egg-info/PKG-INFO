@@ -1,0 +1,19 @@
+Metadata-Version: 2.4
+Name: semiflow
+Version: 0.1.0
+Summary: Semiring-based backward graph traversal experiments
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+
+# semiflow
+
+Local editable package for the semiflow refactor.
+
+Typical usage:
+
+```python
+import semiflow as sf
+
+sf.run(loss_tensor, semiring=sf.DefaultSemiring())
+sf.run(loss_tensor, semiring=sf.MaxProductSemiring(), collect_local_grads=True)
+```

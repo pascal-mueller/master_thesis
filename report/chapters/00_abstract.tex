@@ -1,0 +1,24 @@
+% !TEX root = ../main.tex
+\newpage
+\clearpage
+\chapter*{Abstract}
+\markboth{Abstract}{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\phantomsection
+
+\textcite{du-etal-2023-generalizing} showed that ordinary backpropagation can be
+generalized by replacing its sum and product with operations from an arbitrary
+semiring. The max-product semiring identifies the single highest-weighted
+gradient path instead of the total derivative.
+
+This thesis applies max-product generalized backpropagation to a small XOR
+network and implements \emph{Semiflow}, an engine that applies the semiring at
+tensor-coordinate granularity inside reimplemented PyTorch backward functions.
+This enables path reconstruction through specific tensor coordinates (sample,
+hidden unit, output neuron) rather than at the autograd-node level.
+
+Two experiments compare the dominant max-product paths under four numerical XOR
+encodings. The winning path depends on the input representation, ties are
+structural, and skip connections can dominate despite being functionally
+unnecessary. Max-product paths are best understood as local gradient-flow
+diagnostics, not global explanations of model behavior.

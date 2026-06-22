@@ -1,0 +1,15 @@
+README.md
+pyproject.toml
+src/semiflow/__init__.py
+src/semiflow/engine.py
+src/semiflow/semiring.py
+src/semiflow.egg-info/PKG-INFO
+src/semiflow.egg-info/SOURCES.txt
+src/semiflow.egg-info/dependency_links.txt
+src/semiflow.egg-info/top_level.txt
+src/semiflow/semirings/__init__.py
+src/semiflow/semirings/default.py
+src/semiflow/semirings/maxprod.py
+tests/test_default.py
+tests/test_engine.py
+tests/test_maxprod.py

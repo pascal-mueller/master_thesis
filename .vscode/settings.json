@@ -1,0 +1,8 @@
+{
+    "[latex]": {
+        "editor.formatOnSave": true,
+        "editor.rulers": [120]
+    },
+    "latex-workshop.formatting.latex": "tex-fmt",
+    "latex-workshop.formatting.tex-fmt.args": ["-l", "120"]
+}

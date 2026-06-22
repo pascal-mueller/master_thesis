@@ -1,0 +1,75 @@
+% !TEX root = ../main.tex
+\chapter{Introduction}
+
+Deep neural networks achieve strong performance across many domains, but their internal computation remains
+difficult to understand. This is especially problematic when models are used not only as prediction systems,
+but also as scientific objects that we want to debug, compare, and reason about. Standard evaluation tells us
+whether a model performs well on a dataset, but it rarely explains how the model uses its parameters and
+intermediate computations to produce a prediction. Interpretability methods try to close this gap, yet many
+of the most common methods still focus mainly on the relation between the input and the output, rather than
+on the internal routes through which information and gradient signals move inside the network.
+
+Gradient-based attribution methods are a natural starting point for this problem. Saliency maps, integrated
+gradients, and related techniques use derivatives to estimate which input features locally affect a model's
+output \parencite{Simonyan2013DeepIC,10.5555/3305890.3306024}. Model-agnostic methods such as LIME
+\parencite{10.1145/2939672.2939778} and SHAP \parencite{10.5555/3295222.3295230} instead explain predictions
+by perturbing inputs or approximating the model locally. These methods are useful, but they do not
+directly answer a different mechanistic question: through which internal computational paths does a gradient
+signal flow? In a network with residual branches, attention blocks, nonlinearities, and many parameter
+matrices, this question is not only about which input feature matters, but also about which route through the
+computation graph carries the strongest local signal.
+
+Backpropagation already contains a path-based view of this question. The derivative of an output with respect
+to an internal node can be written as a sum over all directed paths from that node to the output, where the
+contribution of a path is the product of local derivatives along that path. This expression is usually not
+computed explicitly, because the number of paths can grow exponentially. Reverse-mode automatic
+differentiation avoids this exponential cost by dynamic programming: it accumulates partial derivatives in
+reverse topological order. The key observation of \textcite{du-etal-2023-generalizing} is that this dynamic
+program is not limited to the ordinary real semiring with addition and multiplication. By replacing the
+accumulation and multiplication operations with other semiring operations, one can compute other statistics
+of the same gradient graph in linear time.
+
+This thesis studies this idea in a deliberately small setting: the XOR problem. The scope is intentionally
+narrow. We use the max-product semiring as one concrete instance of generalized backpropagation and apply it
+to a trained XOR network. XOR is useful here because it is small enough to inspect manually, but still
+requires a nonlinear solution. This gives us a controlled setting in which the dominant gradient paths can be
+compared against the known structure of the model, instead of being hidden inside a large architecture where
+manual checking is almost impossible.
+
+The max-product semiring replaces the summation in ordinary backpropagation by a maximum operation. Instead
+of computing the total derivative as a sum over all path products, it computes the largest propagated path
+product. In this report, this path is interpreted as a dominant local gradient-flow path. It is an importance
+signal in the sense used by \textcite{du-etal-2023-generalizing}, but it should not be read as a proof that
+the selected path is the only functionally necessary part of the model. A large max-product value indicates
+strong local sensitivity along one route in the computation graph, not causal necessity by itself.
+
+The practical implementation is only a means to run this analysis. It traverses the PyTorch autograd graph,
+propagates max-product values backwards from the loss, and stores pointers during propagation so that the
+selected path can be reconstructed afterwards. This pointer reconstruction is essential, because a scalar
+path value alone is not very informative. The object we want to inspect is the actual sequence of operations
+and tensor entries that produced the value.
+
+The model used in the experiments contains both a nonlinear multilayer branch and a skip branch. This makes
+the example more informative than a plain multilayer perceptron, because there are several possible routes
+from parameters to the loss. The experiments ask which paths are selected by the max-product semiring after
+training, how these paths change during training, and where the interpretation becomes delicate.
+% One important issue is that different parameters can sometimes have exactly the same top path value, especially
+% when the input structure creates identical local derivatives. In such cases, reporting only one winning path
+% would be misleading unless ties are detected explicitly.
+
+This thesis makes two contributions. The first is an implementation of max-product generalized backpropagation at
+tensor-coordinate granularity. Existing work \parencite{du-etal-2023-generalizing} applies the semiring
+at the level of autograd nodes, yielding one path value per computation-graph node. Our
+implementation, \emph{Semiflow}, reimplements the relevant PyTorch backward functions with the
+max-product semiring applied elementwise, tracking per-element values and backpointers inside nested
+coordinate maps. This makes it possible to reconstruct a dominant path not only as a sequence of
+autograd operations, but as a walk through specific tensor coordinates (sample index, hidden unit,
+output neuron) from a parameter element up to the loss.
+
+The second contribution is an investigation of what max-product paths mean in practice, using a
+controlled XOR model with four input encodings as a testbed. We find that the dominant path depends
+on the numerical encoding even when the logical problem is identical, that ties are structural when
+multiple parameter elements share the same downstream gradient, and that the learned solution follows
+an off-diagonal pattern rather than the common OR-minus-AND construction. Across these analyses we
+work to separate the information that a max-product path provides, a dominant local sensitivity
+route, from what it does not provide, in particular causal necessity.

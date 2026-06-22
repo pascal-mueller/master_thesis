@@ -1,0 +1,28 @@
+\documentclass[tikz,border=6pt]{standalone}
+
+\usetikzlibrary{arrows.meta}
+
+\begin{document}
+\begin{tikzpicture}[
+    input/.style={circle, draw, minimum size=1.1cm, fill=blue!15, font=\small},
+    mid/.style={circle, draw, minimum size=1.1cm, fill=white, font=\small},
+    fin/.style={circle, draw, minimum size=1.1cm, fill=green!15, font=\small},
+    edge/.style={-{Latex[length=2.5mm]}, thick},
+]
+    \node[input] (x0) at (0, 1.5) {$v_0$};
+    \node[mid]   (x2) at (3, 1.5) {$v_2$};
+    \node[input] (x1) at (0,-1.5) {$v_1$};
+    \node[mid]   (x3) at (3,-1.5) {$v_3$};
+
+    \node[mid] (x4) at (5.5, 0) {$v_4$};
+    \node[fin] (x5) at (8, 0) {$v_5$};
+
+    \draw[edge] (x0) -- (x2);
+    \draw[edge] (x1) -- (x2);
+    \draw[edge] (x1) -- (x3);
+    \draw[edge] (x2) -- (x4);
+    \draw[edge] (x3) -- (x4);
+    \draw[edge] (x4) -- (x5);
+    \draw[edge] (x0) to[bend left=40] (x5);
+\end{tikzpicture}
+\end{document}

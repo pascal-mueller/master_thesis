@@ -1,0 +1,258 @@
+% !TEX root = ../main.tex
+\chapter{Method}
+
+\section{XOR Model Architecture}
+
+The experiments use the four standard XOR examples,
+\[
+  (0,0) \mapsto 0, \quad (0,1) \mapsto 1, \quad (1,0) \mapsto 1, \quad (1,1) \mapsto 0.
+\]
+The model is intentionally small, but contains two competing routes from the input to the output. One route is
+a nonlinear MLP branch with a $2 \to 2$ linear layer, a $\tanh$ activation, and a $2 \to 1$ linear layer. The
+other route is a direct bias-free linear skip branch from the two inputs to the scalar output. The two branch
+outputs are added and passed through a sigmoid activation:
+\[
+  \hat{y} = \sigma\left(W_2 \tanh(W_1 x + b_1) + b_2 + W_s x\right).
+\]
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{\input{./diagrams/xor_forward_model.tex}}
+  \caption{Forward structure of the XOR model. The nonlinear MLP branch and the linear skip branch are added
+    before the sigmoid output.}
+  \label{fig:xor-forward-model}
+\end{figure}
+
+This architecture is useful because the two branches have different expressive power. The skip branch is a
+linear map from the input to the output logit. By itself, such a branch cannot represent XOR, because XOR is not
+linearly separable. The MLP branch, in contrast, contains a nonlinearity and is expressive enough to represent
+the XOR decision boundary.
+
+This gives a controlled setting for interpreting max-product paths. The computation graph contains multiple
+routes from parameters to the loss, but only the nonlinear branch can solve the task on its own. If a dominant
+max-product path goes through the skip branch, this therefore should not automatically be interpreted as proof
+that the skip branch is functionally necessary for XOR. Instead, it must be understood as a local gradient-flow
+statement, which is checked against the ablation diagnostics in the experiments.
+
+\section{Dependence on Input and Graph Structure}
+\label{sec:dependence-on-input}
+
+Before interpreting max-product paths, it is important to make explicit that they are local to both the input
+and the computation graph. For an XOR sample $x_i \in \mathbb{R}^2$, write the forward computation as
+\begin{align*}
+  a_i &= W_h x_i + b_h, & h_i &= \tanh(a_i), \\
+  m_i &= W_o h_i + b_o, & s_i &= W_s x_i, \\
+  z_i &= m_i + s_i, & \hat{y}_i &= \sigma(z_i).
+\end{align*}
+With mean binary cross-entropy loss over the four XOR samples, let
+\[
+  g_i = \frac{\partial L}{\partial z_i} = \frac{1}{4}(\hat{y}_i - y_i).
+\]
+Thus the downstream signal itself depends on the input through $\hat{y}_i$.
+
+Let $T_+(\theta)$ denote the top positive max-product value for parameter element $\theta$. Ignoring sign
+switching for the moment, the relevant path candidates are
+\begin{align*}
+  T_+(b_o) &= \max_i g_i, \\
+  T_+(W_{o,k}) &= \max_i g_i h_{i,k}, \\
+  T_+(W_{s,j}) &= \max_i g_i x_{i,j}, \\
+  T_+(b_{h,k}) &= \max_i g_i W_{o,k}(1-h_{i,k}^2), \\
+  T_+(W_{h,kj}) &= \max_i g_i W_{o,k}(1-h_{i,k}^2)x_{i,j}.
+\end{align*}
+The implementation also tracks a top negative channel, because multiplying by a negative local derivative can
+turn the best negative continuation into the best positive one. The simplified formulas above are still useful
+for showing the main dependencies.
+
+First, the values depend on the input: the terms $g_i$, $x_{i,j}$, and $h_{i,k}$ all depend on the selected
+sample or batch. This means that changing the input, or even changing the numerical representation of the same
+logical input, can change which path wins. This is especially visible for XOR, because the same logical problem
+can be encoded in several simple ways. In standard form the inputs are
+$\{0,1\}^2$, but shifting by $+0.5$ gives $\{0.5,1.5\}^2$, shifting by $-0.5$
+gives $\{-0.5,0.5\}^2$, and centering around zero gives $\{-1,1\}^2$. In a fixed
+dataset this choice is usually determined by the preprocessing pipeline, but the max-product path should still
+be interpreted as local to that chosen representation.
+
+Second, the values depend on graph structure. The skip path contains fewer local derivative factors than the
+hidden-layer MLP path. Since max-product values are products of local derivatives, extra factors with magnitude
+below one can shrink longer paths more strongly. This means that a large skip-path value does not by itself
+prove that the skip branch is globally more important; it may partly reflect the shorter route through the
+graph. More generally, reparameterizations of a model or its inputs can affect these local path products, but
+we do not study such reparameterization effects here.
+
+The same formulas also show why ties can occur. If the winning sample is $x_i=(1,1)$, then
+$x_{i,0}=x_{i,1}=1$, so the skip-weight candidates satisfy
+\[
+  g_i x_{i,0} = g_i x_{i,1} = g_i.
+\]
+In that case, the output bias and both skip weights can receive the same top positive value even though they
+correspond to different graph paths. Such ties are structural and should not be interpreted as implementation
+errors.
+
+\section{Semiflow}
+
+The experiments use Semiflow\footnote{Semiflow is the name used in this thesis for our implementation of
+generalized backpropagation with the max-product semiring.} to run max-product propagation over PyTorch's
+recorded autograd graph. In the experiment code, this is called as
+\begin{center}
+  \texttt{sf.run(loss, semiring=sf.MaxProductSemiring())}.
+\end{center}
+The call starts from the loss tensor's \texttt{grad\_fn}, builds a topological ordering
+of the reachable backward graph, and then processes the nodes in reverse topological
+order.
+
+The package was initially developed with the goal of supporting generalized backpropagation for arbitrary
+semirings. In its current form, however, it mainly supports the max-product semiring used in this thesis. This is
+an implementation limitation rather than a conceptual limitation. The main missing abstraction is a more general
+message interface: the engine would need to propagate arbitrary semiring-specific messages along the autograd
+graph, while the semiring implementation would define how those messages are created, extended, and aggregated.
+The current implementation instead uses a max-product-specific message format.
+
+Unlike ordinary backpropagation, Semiflow does not send only a scalar or tensor gradient along an edge. It sends
+a message containing the best positive and best negative max-product values, together with pointer information
+used later for path reconstruction. A node state has the following structure:
+
+\begin{verbatim}
+{
+  "top_pos": Tensor,
+  "top_pos_ptr": {
+    "node": ...,
+    "input_idx": ...,
+    "top_pos_forward_out_idx": ...,
+  },
+  "top_neg": Tensor,
+  "top_neg_ptr": {
+    "node": ...,
+    "input_idx": ...,
+    "top_neg_forward_out_idx": ...,
+  },
+}
+\end{verbatim}
+
+The two value fields are needed because a negative local derivative can turn the
+most negative continuation into the most positive one (see Appendix~A of
+\textcite{du-etal-2023-generalizing} for a derivation of why both signs must be
+tracked under the max-product semiring). The pointer fields store which downstream
+node and input edge produced the currently winning value, and how an input tensor
+coordinate maps back to the output coordinate of the backward function.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}{0.98\textwidth}
+    \footnotesize
+    \setstretch{0.95}
+    \algrule
+    \refstepcounter{algorithm}\label{alg:semiflow-run}
+    \noindent\textbf{Algorithm~\thealgorithm\ Semiflow max-product traversal}
+    \algrule
+    \begin{algorithmic}[1]
+      \State \textbf{def } \algfn{SemiflowRun}\((loss, semiring)\):
+      \State \algone\textbf{if } \(loss.\text{\texttt{grad\_fn}} = \varnothing\) : raise error
+      \State \algone\(semiring.\algfn{init\_loss\_state}(loss)\)
+      \State \algone\(V \leftarrow \algfn{TopologicalOrder}(loss.\text{\texttt{grad\_fn}})\)
+      \State \algone\textbf{for } \(node \in \algfn{reversed}(V)\) :
+      \State \algtwo\(state \leftarrow semiring.node\_states[node]\)
+      \State \algtwo\textbf{if } \(state = \varnothing\) : \textbf{continue}
+      \State \algtwo\textbf{if } \(node\) is \texttt{AccumulateGrad} :
+      \State \algthree install identity coordinate maps in \(state\)
+      \State \algthree\textbf{continue}
+      \State \algtwo\(messages \leftarrow semiring.\algfn{compute\_grad\_inputs}(node, state)\)
+      \State \algtwo\textbf{if } \(messages\) is a single message : wrap it in a tuple
+      \State \algtwo\textbf{for } \(input\_idx = 0, \ldots, |node.\text{\texttt{next\_functions}}|-1\) :
+      \State \algthree\((next\_fn, output\_idx) \leftarrow node.\text{\texttt{next\_functions}}[input\_idx]\)
+      \State \algthree\(message \leftarrow messages[input\_idx]\)
+      \State \algthree\textbf{if } \(next\_fn = \varnothing\) or \(message = \varnothing\) : \textbf{continue}
+      \State \algthree\(semiring.\algfn{accumulate\_gradients}(node, next\_fn, output\_idx, message, input\_idx)\)
+      \State \algone\textbf{return } \(semiring\)
+    \end{algorithmic}
+    \algrule
+  \end{minipage}
+\end{figure}
+
+Algorithm~\ref{alg:semiflow-run} mirrors the implementation in \texttt{engine.py}. The current experiments do
+not require multi-output backward nodes: all operations in the XOR model and loss have a single output, so the
+\texttt{output\_idx} entries in \texttt{next\_functions} are always zero. The max-product implementation therefore
+does not make essential use of output slots; the value is passed through the engine, but the max-product
+accumulator does not use it. This was a deliberate tradeoff to keep the implementation small for the thesis
+experiments. Supporting multi-output operations would require the same slot-aware message routing described in
+Algorithm~\ref{alg:pytorch-autograd-traversal}.
+
+The most important implementation choice is that the semiring is applied inside the PyTorch backward functions,
+not only between them. For each supported backward node, Semiflow dispatches to a corresponding
+implementation, for example
+\begin{center}
+  \texttt{\_AddBackward0}, \texttt{\_MmBackward0}, \texttt{\_TanhBackward0}.
+\end{center}
+These functions do not call PyTorch's ordinary backward rule and then reinterpret
+the result. Instead, each function is reimplemented so
+that local derivative factors extend the incoming max-product messages using the max-product logic. This is why
+adding new operation types currently requires additional implementation work. Generalizing this dispatch cleanly
+would require more time and more experience with PyTorch's internal backward functions than was available for
+this thesis.
+
+This choice also gives the implementation a finer granularity than a purely graph-level path analysis. The
+TorchViz graph shows one node for a backward function, but Semiflow can track which tensor coordinate inside
+that backward function produced the winning continuation. For example, a matrix multiplication backward node is
+not treated as an opaque edge; its internal coordinate choices are considered when computing the top positive and
+top negative messages. In this sense, Semiflow can reconstruct paths not only through the PyTorch backward graph
+itself, but also through the tensor-coordinate structure hidden inside individual backward nodes. This finer
+granularity can produce more precise reconstructed paths when such detail is needed. Here, \emph{graph-level}
+means the level of the backward-function nodes and edges exposed by PyTorch's autograd graph, rather than the
+internal coordinate dependencies of each backward function.
+
+\section{Path Reconstruction}
+
+The max-product traversal returns a value for every parameter element, but the value alone does not say which
+route through the autograd graph produced it. For this reason, Semiflow stores pointers while propagating the
+messages described in the previous section. Each node state stores the downstream node that produced the current
+winning \texttt{top\_pos} value, the input index of the current backward function, and a coordinate map that tells
+how an input tensor coordinate maps to the corresponding output tensor coordinate of the backward function.
+
+Path reconstruction starts at a parameter tensor element. The implementation first finds the corresponding
+\texttt{AccumulateGrad} node, reads its stored state, and then follows the stored pointers until it reaches the
+loss-side end of the path. At every step, the current tensor coordinate is pushed through the stored coordinate
+map before selecting the next node and the next input index. This is the step that makes reconstruction more
+fine-grained than simply following PyTorch's graph edges: the reconstructed path follows the winning coordinate
+inside each backward function as well as the winning sequence of backward-function nodes.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}{0.98\textwidth}
+    \footnotesize
+    \setstretch{0.95}
+    \algrule
+    \refstepcounter{algorithm}\label{alg:path-reconstruction}
+    \noindent\textbf{Algorithm~\thealgorithm\ Max-product path reconstruction}
+    \algrule
+    \begin{algorithmic}[1]
+      \State \textbf{def } \algfn{ReconstructPath}\((parameter, element\_idx)\):
+      \State \algone\(node \leftarrow\) \texttt{AccumulateGrad} node whose \texttt{variable} is \(parameter\)
+      \State \algone\(state \leftarrow semiring.node\_states[node]\)
+      \State \algone\(path \leftarrow [node]\)
+      \State \algone\(coord \leftarrow element\_idx\)
+      \State \algone\(input\_idx \leftarrow 0\)
+      \State \algone\textbf{while } \(state[\text{\texttt{"top\_pos\_ptr"}}][\text{\texttt{"node"}}] \neq \varnothing\) :
+      \State \algtwo\(coord\_map \leftarrow state[\text{\texttt{"top\_pos\_ptr"}}][\text{\texttt{"top\_pos\_forward\_out\_idx"}}]\)
+      \State \algtwo\textbf{if } \(coord\_map\) is a list : \(coord\_map \leftarrow coord\_map[input\_idx]\)
+      \State \algtwo\textbf{for } \(j \in coord\) :
+      \State \algthree\(coord\_map \leftarrow coord\_map[j]\)
+      \State \algtwo\(next\_node \leftarrow state[\text{\texttt{"top\_pos\_ptr"}}][\text{\texttt{"node"}}]\)
+      \State \algtwo\(next\_input\_idx \leftarrow state[\text{\texttt{"top\_pos\_ptr"}}][\text{\texttt{"input\_idx"}}]\)
+      \State \algtwo\textbf{for } \(j \in coord\_map\) :
+      \State \algthree\(next\_node \leftarrow next\_node[j]\)
+      \State \algthree\(next\_input\_idx \leftarrow next\_input\_idx[j]\)
+      \State \algtwo append \(next\_node\) to \(path\)
+      \State \algtwo\(input\_idx \leftarrow next\_input\_idx\)
+      \State \algtwo\(state \leftarrow semiring.node\_states[next\_node]\)
+      \State \algtwo\(coord \leftarrow coord\_map\)
+      \State \algone\textbf{return } \(path\)
+    \end{algorithmic}
+    \algrule
+  \end{minipage}
+\end{figure}
+
+Algorithm~\ref{alg:path-reconstruction} shows the positive-channel reconstruction used for the experiments.
+The negative channel is analogous, replacing \texttt{top\_pos} pointers by \texttt{top\_neg} pointers. The
+experiments reconstruct paths for every parameter element, record their \texttt{top\_pos} values, and then report
+all elements whose value matches the largest value up to a small numerical tolerance. Reporting all such elements
+is necessary because ties can be structural, for example when two parameters have identical local derivatives on
+the winning sample.

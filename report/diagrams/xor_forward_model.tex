@@ -1,0 +1,32 @@
+\begin{tikzpicture}[
+    node distance=1.15cm and 1.35cm,
+    block/.style={draw, rounded corners, align=center, minimum width=2.3cm, minimum height=0.85cm, font=\small},
+    smallblock/.style={draw, rounded corners, align=center, minimum width=1.9cm, minimum height=0.75cm, font=\small},
+    input/.style={draw, rounded corners, align=center, fill=blue!10, minimum width=1.8cm, minimum height=0.85cm, font=\small},
+    merge/.style={circle, draw, minimum size=0.75cm, font=\small},
+    output/.style={draw, rounded corners, align=center, fill=green!10, minimum width=1.8cm, minimum height=0.85cm, font=\small},
+    edge/.style={-{Latex[length=2.2mm]}, thick},
+]
+  \node[input] (x) {$x \in \mathbb{R}^2$};
+
+  \node[block, above right=0.8cm and 1.7cm of x] (hidden) {Linear\\$2 \to 2$};
+  \node[smallblock, right=of hidden] (tanh) {$\tanh$};
+  \node[block, right=of tanh] (mlpout) {Linear\\$2 \to 1$};
+
+  \node[block, below right=0.8cm and 3.1cm of x] (skip) {Skip linear\\$2 \to 1$};
+
+  \node[merge, right=1.35cm of mlpout] (plus) {$+$};
+  \node[smallblock, right=of plus] (sigmoid) {$\sigma$};
+  \node[output, right=of sigmoid] (yhat) {$\hat{y}$};
+
+  \draw[edge] (x) -- (hidden);
+  \draw[edge] (hidden) -- (tanh);
+  \draw[edge] (tanh) -- (mlpout);
+  \draw[edge] (mlpout) -- (plus);
+
+  \draw[edge] (x) -- (skip);
+  \draw[edge] (skip) to[bend right=20] (plus);
+
+  \draw[edge] (plus) -- (sigmoid);
+  \draw[edge] (sigmoid) -- (yhat);
+\end{tikzpicture}

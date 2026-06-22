@@ -1,0 +1,230 @@
+@inproceedings{du-etal-2023-generalizing,
+  title     = {Generalizing Backpropagation for Gradient-Based Interpretability},
+  author    = {Du, Kevin  and
+               Torroba Hennigen, Lucas  and
+               Stoehr, Niklas  and
+               Warstadt, Alex  and
+               Cotterell, Ryan},
+  editor    = {Rogers, Anna  and
+               Boyd-Graber, Jordan  and
+               Okazaki, Naoaki},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  month     = jul,
+  year      = {2023},
+  address   = {Toronto, Canada},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/2023.acl-long.669/},
+  doi       = {10.18653/v1/2023.acl-long.669},
+  pages     = {11979--11995},
+  abstract  = {Many popular feature-attribution methods for interpreting deep neural networks rely on computing the gradients of a model{'}s output with respect to its inputs. While these methods can indicate which input features may be important for the model{'}s prediction, they reveal little about the inner workings of the model itself. In this paper, we observe that the gradient computation of a model is a special case of a more general formulation using semirings. This observation allows us to generalize the backpropagation algorithm to efficiently compute other interpretable statistics about the gradient graph of a neural network, such as the highest-weighted path and entropy. We implement this generalized algorithm, evaluate it on synthetic datasets to better understand the statistics it computes, and apply it to study BERT{'}s behavior on the subject{--}verb number agreement task (SVA). With this method, we (a) validate that the amount of gradient flow through a component of a model reflects its importance to a prediction and (b) for SVA, identify which pathways of the self-attention mechanism are most important.}
+}
+
+@article{10.1016/j.neucom.2024.128111,
+  author     = {Mersha, Melkamu and Lam, Khang and Wood, Joseph and AlShami, Ali K. and Kalita, Jugal},
+  title      = {Explainable artificial intelligence: A survey of needs, techniques, applications, and future direction},
+  year       = {2024},
+  issue_date = {Sep 2024},
+  publisher  = {Elsevier Science Publishers B. V.},
+  address    = {NLD},
+  volume     = {599},
+  number     = {C},
+  issn       = {0925-2312},
+  url        = {https://doi.org/10.1016/j.neucom.2024.128111},
+  doi        = {10.1016/j.neucom.2024.128111},
+  journal    = {Neurocomput.},
+  month      = sep,
+  numpages   = {25},
+  keywords   = {XAI, Explainable artificial intelligence, Interpretable deep learning, Machine learning, Neural networks, Evaluation methods, Computer vision, Natural language processing, NLP, Transformers, Time series, Healthcare, Autonomous cars}
+}
+
+@article{10.5555/639508.639512,
+  author     = {Mohri, Mehryar},
+  title      = {Semiring frameworks and algorithms for shortest-distance problems},
+  year       = {2002},
+  issue_date = {January 2002},
+  publisher  = {Otto-von-Guericke-Universitat},
+  address    = {DEU},
+  volume     = {7},
+  number     = {3},
+  issn       = {1430-189X},
+  abstract   = {We define general algebraic frameworks for shortest-distance problems based on the structure of semirings. We give a generic algorithm for finding single-source shortest distances in a weighted directed graph when the weights satisfy the conditions of our general semiring framework. The same algorithm can be used to solve efficiently classical shortest paths problems or to find the k-shortest distances in a directed graph. It can be used to solve single-source shortest-distance problems in weighted directed acyclic graphs over any semiring. We examine several semirings and describe some specific instances of our generic algorithms to illustrate their use and compare them with existing methods and algorithms. The proof of the soundness of all algorithms is given in detail, including their pseudocode and a full analysis of their running time complexity.},
+  journal    = {J. Autom. Lang. Comb.},
+  month      = jan,
+  pages      = {321–350},
+  numpages   = {30},
+  keywords   = {shortest-paths algorithms, semirings, rational power series, finite automata}
+}
+
+% LIME PAPER
+@inproceedings{10.1145/2939672.2939778,
+  author    = {Ribeiro, Marco Tulio and Singh, Sameer and Guestrin, Carlos},
+  title     = {"Why Should I Trust You?": Explaining the Predictions of Any Classifier},
+  year      = {2016},
+  isbn      = {9781450342322},
+  publisher = {Association for Computing Machinery},
+  address   = {New York, NY, USA},
+  url       = {https://doi.org/10.1145/2939672.2939778},
+  doi       = {10.1145/2939672.2939778},
+  abstract  = {Despite widespread adoption, machine learning models remain mostly black boxes. Understanding the reasons behind predictions is, however, quite important in assessing trust, which is fundamental if one plans to take action based on a prediction, or when choosing whether to deploy a new model. Such understanding also provides insights into the model, which can be used to transform an untrustworthy model or prediction into a trustworthy one.In this work, we propose LIME, a novel explanation technique that explains the predictions of any classifier in an interpretable and faithful manner, by learning an interpretable model locally varound the prediction. We also propose a method to explain models by presenting representative individual predictions and their explanations in a non-redundant way, framing the task as a submodular optimization problem. We demonstrate the flexibility of these methods by explaining different models for text (e.g. random forests) and image classification (e.g. neural networks). We show the utility of explanations via novel experiments, both simulated and with human subjects, on various scenarios that require trust: deciding if one should trust a prediction, choosing between models, improving an untrustworthy classifier, and identifying why a classifier should not be trusted.},
+  booktitle = {Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining},
+  pages     = {1135–1144},
+  numpages  = {10},
+  keywords  = {black box classifier, explaining machine learning, interpretability, interpretable machine learning},
+  location  = {San Francisco, California, USA},
+  series    = {KDD '16}
+}
+
+% SHAP Paper
+@inproceedings{10.5555/3295222.3295230,
+  author    = {Lundberg, Scott M. and Lee, Su-In},
+  title     = {A unified approach to interpreting model predictions},
+  year      = {2017},
+  isbn      = {9781510860964},
+  publisher = {Curran Associates Inc.},
+  address   = {Red Hook, NY, USA},
+  abstract  = {Understanding why a model makes a certain prediction can be as crucial as the prediction's accuracy in many applications. However, the highest accuracy for large modern datasets is often achieved by complex models that even experts struggle to interpret, such as ensemble or deep learning models, creating a tension between accuracy and interpretability. In response, various methods have recently been proposed to help users interpret the predictions of complex models, but it is often unclear how these methods are related and when one method is preferable over another. To address this problem, we present a unified framework for interpreting predictions, SHAP (SHapley Additive exPlanations). SHAP assigns each feature an importance value for a particular prediction. Its novel components include: (1) the identification of a new class of additive feature importance measures, and (2) theoretical results showing there is a unique solution in this class with a set of desirable properties. The new class unifies six existing methods, notable because several recent methods in the class lack the proposed desirable properties. Based on insights from this unification, we present new methods that show improved computational performance and/or better consistency with human intuition than previous approaches.},
+  booktitle = {Proceedings of the 31st International Conference on Neural Information Processing Systems},
+  pages     = {4768–4777},
+  numpages  = {10},
+  location  = {Long Beach, California, USA},
+  series    = {NIPS'17}
+}
+
+% Saliency Maps Paper
+@article{Simonyan2013DeepIC,
+  title   = {Deep Inside Convolutional Networks: Visualising Image Classification Models and Saliency Maps},
+  author  = {Karen Simonyan and Andrea Vedaldi and Andrew Zisserman},
+  journal = {CoRR},
+  year    = {2013},
+  volume  = {abs/1312.6034},
+  url     = {https://api.semanticscholar.org/CorpusID:1450294}
+}
+
+% Integrated Gradients
+@inproceedings{10.5555/3305890.3306024,
+  author    = {Sundararajan, Mukund and Taly, Ankur and Yan, Qiqi},
+  title     = {Axiomatic attribution for deep networks},
+  year      = {2017},
+  publisher = {JMLR.org},
+  abstract  = {We study the problem of attributing the prediction of a deep network to its input features, a problem previously studied by several other works. We identify two fundamental axioms— Sensitivity and Implementation Invariance that attribution methods ought to satisfy. We show that they are not satisfied by most known attribution methods, which we consider to be a fundamental weakness of those methods. We use the axioms to guide the design of a new attribution method called Integrated Gradients. Our method requires no modification to the original network and is extremely simple to implement; it just needs a few calls to the standard gradient operator. We apply this method to a couple of image models, a couple of text models and a chemistry model, demonstrating its ability to debug networks, to extract rules from a network, and to enable users to engage with models better.},
+  booktitle = {Proceedings of the 34th International Conference on Machine Learning - Volume 70},
+  pages     = {3319–3328},
+  numpages  = {10},
+  location  = {Sydney, NSW, Australia},
+  series    = {ICML'17}
+}
+
+% Attention Visualization
+@inproceedings{vig-belinkov-2019-analyzing,
+  title     = {Analyzing the Structure of Attention in a Transformer Language Model},
+  author    = {Vig, Jesse  and
+               Belinkov, Yonatan},
+  editor    = {Linzen, Tal  and
+               Chrupa{\l}a, Grzegorz  and
+               Belinkov, Yonatan  and
+               Hupkes, Dieuwke},
+  booktitle = {Proceedings of the 2019 ACL Workshop BlackboxNLP: Analyzing and Interpreting Neural Networks for NLP},
+  month     = aug,
+  year      = {2019},
+  address   = {Florence, Italy},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/W19-4808/},
+  doi       = {10.18653/v1/W19-4808},
+  pages     = {63--76},
+  abstract  = {The Transformer is a fully attention-based alternative to recurrent networks that has achieved state-of-the-art results across a range of NLP tasks. In this paper, we analyze the structure of attention in a Transformer language model, the GPT-2 small pretrained model. We visualize attention for individual instances and analyze the interaction between attention and syntax over a large corpus. We find that attention targets different parts of speech at different layer depths within the model, and that attention aligns with dependency relations most strongly in the middle layers. We also find that the deepest layers of the model capture the most distant relationships. Finally, we extract exemplar sentences that reveal highly specific patterns targeted by particular attention heads.}
+}
+
+% Top Gradient Path - Influence
+@inproceedings{NEURIPS2021_239f914f,
+  author    = {Lu, Kaiji and Wang, Zifan and Mardziel, Piotr and Datta, Anupam},
+  booktitle = {Advances in Neural Information Processing Systems},
+  editor    = {M. Ranzato and A. Beygelzimer and Y. Dauphin and P.S. Liang and J. Wortman Vaughan},
+  pages     = {4461--4474},
+  publisher = {Curran Associates, Inc.},
+  title     = {Influence Patterns for Explaining Information Flow in BERT},
+  url       = {https://proceedings.neurips.cc/paper_files/paper/2021/file/239f914f30ea3c948fce2ea07a9efb33-Paper.pdf},
+  volume    = {34},
+  year      = {2021}
+}
+
+% Bauer Paths
+@article{10.1137/0711010,
+  author     = {Bauer, F. L.},
+  title      = {Computational Graphs and Rounding Error},
+  year       = {1974},
+  issue_date = {Mar 1974},
+  publisher  = {Society for Industrial and Applied Mathematics},
+  address    = {USA},
+  volume     = {11},
+  number     = {1},
+  issn       = {0036-1429},
+  url        = {https://doi.org/10.1137/0711010},
+  doi        = {10.1137/0711010},
+  abstract   = {Using graphs for representing computational processes, relative error propagation is described. It is shown how this relates to the condition of a problem and to the property of a process to be benign, i.e., to have only harmless effects of rounding errors. In particular, composition of processes is studied under these aspects. Several examples illustrate the theory.},
+  journal    = {SIAM J. Numer. Anal.},
+  month      = mar,
+  pages      = {87–96},
+  numpages   = {10}
+}
+
+% Backprop
+@article{10.1007/BF01931367,
+  author     = {Linnainmaa, Seppo},
+  title      = {Taylor expansion of the accumulated rounding error},
+  year       = {1976},
+  issue_date = {Jun 1976},
+  publisher  = {BIT Computer Science and Numerical Mathematics},
+  address    = {USA},
+  volume     = {16},
+  number     = {2},
+  issn       = {0006-3835},
+  url        = {https://doi.org/10.1007/BF01931367},
+  doi        = {10.1007/BF01931367},
+  abstract   = {The article describes analytic and algorithmic methods for determining the coefficients of the Taylor expansion of an accumulated rounding error with respect to the local rounding errors, and hence determining the influence of the local errors on the accumulated error. Second and higher order coefficients are also discussed, and some possible methods of reducing the extensive storage requirements are analyzed.},
+  journal    = {BIT},
+  month      = jun,
+  pages      = {146–160},
+  numpages   = {15},
+  keywords   = {Computational Mathematic, Rounding Error, Taylor Expansion, Local Error, Storage Requirement}
+}
+
+@book{3086952,
+  author    = {Goodfellow, Ian and Bengio, Yoshua and Courville, Aaron},
+  title     = {Deep Learning},
+  year      = {2016},
+  isbn      = {0262035618},
+  publisher = {The MIT Press},
+  abstract  = {"Written by three experts in the field, Deep Learning is the only comprehensive book on the subject." -- Elon Musk, cochair of OpenAI; cofounder and CEO of Tesla and SpaceXDeep learning is a form of machine learning that enables computers to learn from experience and understand the world in terms of a hierarchy of concepts. Because the computer gathers knowledge from experience, there is no need for a human computer operator to formally specify all the knowledge that the computer needs. The hierarchy of concepts allows the computer to learn complicated concepts by building them out of simpler ones; a graph of these hierarchies would be many layers deep. This book introduces a broad range of topics in deep learning. The text offers mathematical and conceptual background, covering relevant concepts in linear algebra, probability theory and information theory, numerical computation, and machine learning. It describes deep learning techniques used by practitioners in industry, including deep feedforward networks, regularization, optimization algorithms, convolutional networks, sequence modeling, and practical methodology; and it surveys such applications as natural language processing, speech recognition, computer vision, online recommendation systems, bioinformatics, and videogames. Finally, the book offers research perspectives, covering such theoretical topics as linear factor models, autoencoders, representation learning, structured probabilistic models, Monte Carlo methods, the partition function, approximate inference, and deep generative models. Deep Learning can be used by undergraduate or graduate students planning careers in either industry or research, and by software engineers who want to begin using deep learning in their products or platforms. A website offers supplementary material for both readers and instructors.}
+}
+
+@article{5cb4ccdc-ef4f-33ef-a8fe-500cc952bfda,
+  issn      = {00361429},
+  url       = {http://www.jstor.org/stable/2156433},
+  abstract  = {Using graphs for representing computational processes, relative error propagation is described. It is shown how this relates to the condition of a problem and to the property of a process to be benign, i.e., to have only harmless effects of rounding errors. In particular, composition of processes is studied under these aspects. Several examples illustrate the theory.},
+  author    = {F. L. Bauer},
+  journal   = {SIAM Journal on Numerical Analysis},
+  number    = {1},
+  pages     = {87--96},
+  publisher = {Society for Industrial and Applied Mathematics},
+  title     = {Computational Graphs and Rounding Error},
+  urldate   = {2026-06-18},
+  volume    = {11},
+  year      = {1974}
+}
+
+% TODO: Replace this placeholder GitHub citation with the final fork URL.
+@online{pytorchviz-github-placeholder,
+  author  = {Zagoruyko, Sergey},
+  title   = {PyTorchViz},
+  year    = {2026},
+  url     = {https://github.com/pascal-mueller/master_thesis},
+  urldate = {2026-06-22}
+}
+
+@online{master-thesis-github,
+  author  = {{M\"uller}, Pascal},
+  title   = {Master Thesis Repository},
+  year    = {2026},
+  url     = {https://github.com/pascal-mueller/master_thesis},
+  urldate = {2026-06-22}
+}
